@@ -22,8 +22,16 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      DATA_DIR: ${{ github.workspace }}/../private-data
     steps:
       - uses: actions/checkout@v4
+
+      - name: Fetch the previous private data
+        if: github.event_name != 'push'
+        run: |
+          python3 scripts/private_store.py pull "$DATA_DIR"
+          [ -f "$DATA_DIR/portfolio.json" ] || cp data/*.json "$DATA_DIR"/
 
       - name: Sync portfolio from IBKR
         if: github.event_name != 'push'
@@ -34,18 +42,19 @@ jobs:
           SYNC_BACKUP: ${{ github.event.schedule == '45 17 * * 2-6' }}
         run: python3 scripts/ibkr_sync.py
 
-      - name: Save updated data
+      - name: Store the new private data
         if: github.event_name != 'push'
+        run: python3 scripts/private_store.py push "$DATA_DIR"
+
+      # GitHub switches off schedules in repositories with no activity for 60 days; this keeps ours running.
+      - name: Record the sync date
+        if: github.event_name != 'push' && github.ref == 'refs/heads/main'
         run: |
+          date -u +%F > .github/last-sync
           git config user.name "Inflection Research bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/portfolio.json data/security-info.json
-          if git diff --cached --quiet; then
-            echo "No portfolio changes."
-          else
-            git commit -m "Update portfolio from IBKR"
-            git push
-          fi
+          git add .github/last-sync
+          git diff --cached --quiet || { git commit -m "Record daily sync"; git push; }
 
       - uses: actions/configure-pages@v5
         if: github.ref == 'refs/heads/main'

@@ -22,35 +22,5 @@
   }
  ],
  "excludeSymbols": [],
- "sectors": {
-  "UBER": "Industrials",
-  "HOOD": "Financials",
-  "PRL": "Financials",
-  "AMZN": "Consumer",
-  "BE": "Industrials",
-  "CLS": "Technology",
-  "MSFT": "Technology",
-  "NVDA": "Technology",
-  "FA": "Industrials",
-  "HPS.A": "Industrials",
-  "MRVL": "Technology",
-  "SEZL": "Financials",
-  "SOFI": "Financials"
- },
- "names": {
-  "UBER": "Uber (CDR)",
-  "HOOD": "Robinhood (CDR)",
-  "PRL": "Propel Holdings",
-  "AMZN": "Amazon (CDR)",
-  "BE": "Bloom Energy (CDR)",
-  "CLS": "Celestica",
-  "MSFT": "Microsoft (CDR)",
-  "NVDA": "Nvidia (CDR)",
-  "FA": "First Advantage",
-  "HPS.A": "Hammond Power Solutions",
-  "MRVL": "Marvell Technology",
-  "SEZL": "Sezzle",
-  "SOFI": "SoFi Technologies"
- },
  "maxTrades": 50
 }

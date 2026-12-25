@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""Sync one Interactive Brokers account to data/portfolio.json.
+"""Sync one Interactive Brokers account to the private portfolio data.
 
 Runs in GitHub Actions (standard library only). It:
   1. asks the IBKR Flex Web Service for the saved Activity Flex Query,
   2. checks the statement covers exactly one account (the RRSP),
   3. turns it into percentages only: weights, returns, prices, daily index levels,
-  4. adds a benchmark series, and writes data/portfolio.json.
+  4. adds index comparisons, and writes portfolio.json to DATA_DIR. The workflow then
+     stores it in Supabase (scripts/private_store.py). It is never committed.
+
+The log is public, so it must not name holdings or show returns.
 
 Privacy: the output never contains the account number, share counts, cash
 balances, deposits or any dollar values. Prices per share are included.
@@ -38,10 +41,12 @@ import xml.etree.ElementTree as ET
 import market
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT_PATH = os.path.join(ROOT, "data", "portfolio.json")
+DATA_DIR = os.environ.get("DATA_DIR") or os.path.join(ROOT, "data")
+OUT_PATH = os.path.join(DATA_DIR, "portfolio.json")
 CONFIG_PATH = os.path.join(ROOT, "scripts", "sync_config.json")
-NOTES_PATH = os.path.join(ROOT, "data", "trade-notes.json")
-INFO_PATH = os.path.join(ROOT, "data", "security-info.json")
+NOTES_PATH = os.path.join(DATA_DIR, "trade-notes.json")
+INFO_PATH = os.path.join(DATA_DIR, "security-info.json")
+OVERRIDES_PATH = os.path.join(DATA_DIR, "overrides.json")
 FLEX_BASE = "https://ndcdyn.interactivebrokers.com/AccountManagement/FlexWebService"
 UA = "InflectionResearchSync/1.0 (+https://inflection-research.com)"
 
@@ -242,7 +247,7 @@ def daily_returns(st):
     daily = [r for r in rows if r[0] is None or r[0] == r[1]]
     if len(daily) < 2:
         fail("'Change in NAV' isn't broken out by day. In the Flex Query's Delivery Configuration, set 'Breakout by Day' to Yes.")
-    out, seen, check, used = [], set(), 1.0, 0
+    out, seen, used = [], set(), 0
     for _, d, a in sorted(daily, key=lambda r: r[1]):
         if d in seen:
             continue
@@ -252,14 +257,13 @@ def daily_returns(st):
         est = None
         if end is not None and start > 1e-9 and start + 0.5 * flow > 1e-9:
             est = (end - start - flow) / (start + 0.5 * flow)
-            check *= 1 + est
         twr = num(a.get("twr"))
         if twr is not None and (start > 0 or (end or 0) > 0):
             r, used = twr / 100.0, used + 1
         else:
             r = est
         out.append((d, end, r))
-    log(f"  daily returns: {used} of {len(out)} days from IBKR; estimate from balances gives {100 * (check - 1):.2f}%")
+    log(f"  daily returns: {used} of {len(out)} days from IBKR")
     return out
 
 
@@ -423,9 +427,9 @@ def enrich(held, config, cache, as_of):
             try:
                 known = {k: v for k, v in market.identify(sym, cur, p["exchange"], p["desc"], p["isin"]).items() if v}
                 cache[key] = known
-                log(f"  {key}: looked up as {known.get('yahoo')} / {known.get('underlying')}, sector {known.get('sector')}")
+                log(f"  a new holding was looked up; sector {'found' if known.get('sector') else 'not found yet'}")
             except Exception as e:  # noqa: BLE001
-                log(f"  {key}: lookup failed ({type(e).__name__})")
+                log(f"  one holding: lookup failed ({type(e).__name__})")
         x["sector"] = config.get("sectors", {}).get(sym) or known.get("sector") or "Other"
         under = known.get("underlying")
         if spx and under:
@@ -433,16 +437,16 @@ def enrich(held, config, cache, as_of):
                 b = market.beta(market.weekly_returns(under, as_of), spx)
                 x["beta"] = round(b, 2) if b is not None else None
             except Exception as e:  # noqa: BLE001
-                log(f"  {key}: beta failed ({type(e).__name__})")
+                log(f"  one holding: beta failed ({type(e).__name__})")
         try:
             closes, highs, _ = market.chart(known.get("yahoo") or sym, span="1y")
             last, high = closes[max(closes)], max(highs.values())
             if p["mark"] and abs(last / p["mark"] - 1) < 0.1:  # make sure it's the same listing
                 x["fromHighPct"] = round((p["mark"] / max(high, p["mark"]) - 1) * 100, 2)
             else:
-                log(f"  {key}: price check failed, leaving 52-week figures blank")
+                log(f"  one holding: price check failed, leaving 52-week figures blank")
         except Exception as e:  # noqa: BLE001
-            log(f"  {key}: 52-week range failed ({type(e).__name__})")
+            log(f"  one holding: 52-week range failed ({type(e).__name__})")
         x["underlying"], x["yahoo"] = under, known.get("yahoo")
         if under:
             try:
@@ -451,7 +455,7 @@ def enrich(held, config, cache, as_of):
                     known["growth"], known["growthAsOf"] = round(g, 2), as_of.isoformat()
                     cache[key] = known
             except Exception as e:  # noqa: BLE001
-                log(f"  {key}: growth forecast failed ({type(e).__name__})")
+                log(f"  one holding: growth forecast failed ({type(e).__name__})")
             seen = parse_date(known.get("growthAsOf"))
             if seen and (as_of - seen).days <= 14:  # a missed day or two keeps the last forecast
                 x["growthPct"] = known["growth"]
@@ -483,7 +487,7 @@ def usd_average(k, p, avg, x, lots, old):
         try:
             ratio = market.us_ratio(x.get("yahoo") or k[0], x["underlying"], [(b[0], b[2], b[3]) for b in lots])
         except Exception as e:  # noqa: BLE001
-            log(f"  {k[0]}: US price history failed ({type(e).__name__})")
+            log(f"  one holding: US price history failed ({type(e).__name__})")
     if ratio is None:
         ratio = prev
     elif covered < 0.999 and prev:  # some purchases are older than IBKR's one-year window
@@ -597,7 +601,6 @@ def build(doc, config, previous, notes, expected_account, mask_key, cache=None):
             break
 
     pf = period_returns(p_series, first, as_of)
-    log(f"  portfolio: YTD {pf['ytd']}%, since {first}: {pf['since']}%")
     return {
         "version": 2, "sample": False,
         "syncedAt": dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat(),
@@ -615,7 +618,7 @@ def main():
     ap.add_argument("--out", default=OUT_PATH)
     args = ap.parse_args()
 
-    config = load_json(CONFIG_PATH, {})
+    config = {**load_json(CONFIG_PATH, {}), **load_json(OVERRIDES_PATH, {})}
     notes = load_json(NOTES_PATH, {})
     cache = load_json(INFO_PATH, {})
     previous = load_json(args.out, None)
@@ -647,8 +650,7 @@ def main():
     with open(args.out, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=1)
         f.write("\n")
-    log(f"Wrote {os.path.relpath(args.out, ROOT)}: {len(data['holdings'])} holdings, {len(data['trades'])} trades, "
-        f"{len(data['history']['dates'])} days of history (as of {data['asOf']}).")
+    log(f"Portfolio updated (as of {data['asOf']}).")
 
 
 if __name__ == "__main__":
