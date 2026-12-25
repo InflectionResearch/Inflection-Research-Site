@@ -27,32 +27,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Fetch the previous private data
-        if: github.event_name != 'push'
-        run: python3 scripts/private_store.py pull "$DATA_DIR"
-
-      - name: Sync portfolio from IBKR
-        if: github.event_name != 'push'
-        env:
-          IBKR_FLEX_TOKEN: ${{ secrets.IBKR_FLEX_TOKEN }}
-          IBKR_FLEX_QUERY_ID: ${{ secrets.IBKR_FLEX_QUERY_ID }}
-          IBKR_ACCOUNT_ID: ${{ secrets.IBKR_ACCOUNT_ID }}
-          SYNC_BACKUP: ${{ github.event.schedule == '45 17 * * 2-6' }}
-        run: python3 scripts/ibkr_sync.py
-
-      - name: Store the new private data
-        if: github.event_name != 'push'
-        run: python3 scripts/private_store.py push "$DATA_DIR"
-
-      # GitHub switches off schedules in repositories with no activity for 60 days; this keeps ours running.
-      - name: Record the sync date
-        if: github.event_name != 'push' && github.ref == 'refs/heads/main'
-        run: |
-          date -u +%F > .github/last-sync
-          git config user.name "Inflection Research bot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add .github/last-sync
-          git diff --cached --quiet || { git commit -m "Record daily sync"; git push; }
+      - run: |
+          D=inflection-research.com; c(){ echo "CHECK $1: ${*:2}"; }
+          sudo apt-get install -y -qq bind9-dnsutils >/dev/null 2>&1 || true
+          c registry "$(dig +noall +authority NS $D @a.gtld-servers.net | awk '{print $3,$5}' | tr '\n' ' ')"
+          for r in 8.8.8.8 1.1.1.1 9.9.9.9; do c "ns via $r" "$(dig +short NS $D @$r | tr '\n' ' ')"; done
+          for q in "$D MX" "$D TXT" "_dmarc.$D TXT" "autodiscover.$D CNAME" "email.$D CNAME" "sip.$D CNAME" "lyncdiscover.$D CNAME" "msoid.$D CNAME" "_sip._tls.$D SRV" "_sipfederationtls._tcp.$D SRV" "$D A" "www.$D CNAME"; do
+            n=$(dig +short $q @keaton.ns.cloudflare.com | sort | tr '\n' ' '); o=$(dig +short $q @ns65.domaincontrol.com | sort | tr '\n' ' '); [ "$n" = "$o" ] && [ -n "$n" ] && m=SAME || m=DIFF; c "$q" "$m [$n]$( [ $m = DIFF ] && echo " godaddy [$o]")"; done
+          for u in https://$D/ https://$D/home/ https://$D/subscribe/ https://$D/research/ https://$D/portfolio/ https://$D/admin/ https://$D/nope/ https://$D/README.md https://$D/scripts/ibkr_sync.py http://$D/ http://$D/portfolio/ https://www.$D/ https://www.$D/portfolio/?a=1 http://www.$D/; do c "$u" "$(curl -s -m 20 -o /dev/null -w '%{http_code} %{redirect_url}' "$u") $(curl -sI -m 20 "$u" | grep -i '^server:' | tr -d '\r')"; done
+          c headers "$(curl -sI https://$D/home/ | tr -d '\r' | grep -iE 'x-robots|strict|x-frame|cf-cache' | tr '\n' ';')"
+          c cert "$(echo | openssl s_client -connect $D:443 -servername $D 2>/dev/null | openssl x509 -noout -issuer -enddate | tr '\n' ' ')"
 
       - uses: actions/configure-pages@v5
         if: github.ref == 'refs/heads/main'
