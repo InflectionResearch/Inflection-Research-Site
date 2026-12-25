@@ -176,7 +176,7 @@ def single_statement(doc, expected_account):
     if not stmts:
         fail("The statement is empty. Check that the query has sections selected.")
     accounts = {el.get("accountId", "").strip().upper()
-                for s in stmts for el in [s, *s.iter("ChangeInNAV"), *s.iter("OpenPosition"), *s.iter("Trade")]}
+                for s in stmts for el in [s, *s.iter("ChangeInNAV"), *s.iter("OpenPosition"), *s.iter("Trade"), *s.iter("Order")]}
     accounts -= {"", "-"}
     if len(accounts) > 1:
         fail(f"The query returned {len(accounts)} accounts. Edit the Flex Query so only the RRSP account is selected.")
@@ -195,7 +195,7 @@ def single_statement(doc, expected_account):
                 if not el.get(k) and s.get(k):
                     el.set(k, s.get(k))
             out.append(el)
-        for el in s.iter("Trade"):
+        for el in [*s.iter("Trade"), *s.iter("Order"), *s.iter("SymbolSummary")]:
             tid = el.get("tradeID") or el.get("ibExecID") or el.get("transactionID")
             if tid:
                 key = (tid, el.get("levelOfDetail"))
@@ -207,6 +207,24 @@ def single_statement(doc, expected_account):
     latest = max((parse_date(el.get("reportDate")) or dt.date.min for el in pos), default=None)
     out.extend(el for el in pos if (parse_date(el.get("reportDate")) or dt.date.min) == latest)
     return out
+
+
+def describe(doc):
+    """Log which sections arrived. Names and row counts only: the log is public."""
+    rows = {}
+    for el in doc.iter():
+        if el.tag in ("FlexQueryResponse", "FlexStatements", "FlexStatement") or not el.attrib:
+            continue
+        r = rows.setdefault(el.tag, {"n": 0, "levels": set(), "fields": set()})
+        r["n"] += 1
+        r["levels"].add(el.get("levelOfDetail", "-"))
+        r["fields"].update(k for k, v in el.attrib.items() if v.strip())
+    log(f"Report structure: {len(doc.findall('.//FlexStatement'))} statement(s)")
+    empty = sorted({c.tag for s in doc.iter("FlexStatement") for c in s if len(c) == 0 and not c.attrib})
+    for tag, r in sorted(rows.items()):
+        log(f"  {tag}: {r['n']} rows, level {'/'.join(sorted(r['levels']))}, fields {', '.join(sorted(r['fields']))}")
+    if empty:
+        log("  empty sections: " + ", ".join(empty))
 
 
 def daily_returns(st):
@@ -244,10 +262,9 @@ def daily_returns(st):
 def positions(st, config):
     exclude = {s.upper() for s in config.get("excludeSymbols", [])}
     held = {}
-    for el in st.iter("OpenPosition"):
-        a = el.attrib
-        if a.get("levelOfDetail", "SUMMARY").upper() not in ("SUMMARY", ""):
-            continue
+    rows = [el.attrib for el in st.iter("OpenPosition")]
+    summary = [a for a in rows if a.get("levelOfDetail", "SUMMARY").upper() in ("SUMMARY", "")]
+    for a in summary or rows:  # fall back to individual lots
         sym = (a.get("symbol") or "").strip()
         if not sym:
             continue
@@ -258,8 +275,13 @@ def positions(st, config):
         fx = num(a.get("fxRateToBase"), 1.0)
         p.update({
             "desc": a.get("description", ""), "currency": a.get("currency", ""), "asset": a.get("assetCategory", ""),
-            "mark": num(a.get("markPrice")), "cost": num(a.get("costBasisPrice")),
+            "mark": num(a.get("markPrice")),
         })
+        cost = num(a.get("costBasisPrice"))
+        if cost:
+            p["cost_sum"] = p.get("cost_sum", 0.0) + cost * qty
+            p["cost_qty"] = p.get("cost_qty", 0.0) + qty
+        p["cost"] = p["cost_sum"] / p["cost_qty"] if p.get("cost_qty") else None
         p["qty"] += qty
         p["value_base"] += (num(a.get("positionValue"), 0.0) or 0.0) * fx
         p["pct"] += num(a.get("percentOfNAV"), 0.0) or 0.0
@@ -269,11 +291,12 @@ def positions(st, config):
 
 def trades(st):
     rows = []
-    for el in st.iter("Trade"):
-        a = el.attrib
-        lvl = a.get("levelOfDetail", "EXECUTION").upper()
-        if lvl not in ("EXECUTION", "ORDER", ""):
-            continue
+    found = {}
+    for tag in ("Trade", "Order", "SymbolSummary"):
+        for el in st.iter(tag):
+            lvl = el.get("levelOfDetail", "").upper() or {"Trade": "EXECUTION", "Order": "ORDER"}.get(tag, "SYMBOL_SUMMARY")
+            found.setdefault(lvl, []).append(el.attrib)
+    for a in found.get("EXECUTION") or found.get("ORDER") or found.get("SYMBOL_SUMMARY") or []:
         if a.get("assetCategory", "STK").upper() not in ("STK", ""):
             continue
         d = parse_date(a.get("tradeDate") or a.get("dateTime"))
@@ -397,6 +420,9 @@ def build(doc, config, previous, notes, expected_account, mask_key):
 
     # holdings
     held = positions(st, config)
+    if not held and any(abs(r or 0) > 0.001 for _, _, r in rets[-5:]):
+        fail("The account is moving with the market but the report has no holdings, so nothing was published. "
+             "Edit the Flex Query and add the Open Positions section with Summary and all fields ticked.")
     nav_end = navs.get(as_of) or sum(p["value_base"] for p in held.values()) or 1.0
     prev_prices, prev_days = {}, {}
     if previous and not previous.get("sample") and previous.get("asOf") == as_of.isoformat():
@@ -507,6 +533,7 @@ def main():
             return
         doc = fetch_statement(token, query)
 
+    describe(doc)
     data = build(doc, config, previous, notes, os.environ.get("IBKR_ACCOUNT_ID", ""), token)
     with open(args.out, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=1)
