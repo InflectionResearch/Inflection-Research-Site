@@ -24,26 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Sync portfolio from IBKR
-        if: github.event_name != 'push'
-        env:
-          IBKR_FLEX_TOKEN: ${{ secrets.IBKR_FLEX_TOKEN }}
-          IBKR_FLEX_QUERY_ID: ${{ secrets.IBKR_FLEX_QUERY_ID }}
-          IBKR_ACCOUNT_ID: ${{ secrets.IBKR_ACCOUNT_ID }}
-        run: python3 scripts/ibkr_sync.py
-
-      - name: Save updated data
-        if: github.event_name != 'push'
-        run: |
-          git config user.name "Inflection Research bot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/portfolio.json data/security-info.json
-          if git diff --cached --quiet; then
-            echo "No portfolio changes."
-          else
-            git commit -m "Update portfolio from IBKR"
-            git push
-          fi
+      - run: python3 scripts/probe.py
 
       - uses: actions/configure-pages@v5
         if: github.ref == 'refs/heads/main'
