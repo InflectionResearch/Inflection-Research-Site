@@ -27,32 +27,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Fetch the previous private data
-        if: github.event_name != 'push'
-        run: python3 scripts/private_store.py pull "$DATA_DIR"
-
-      - name: Sync portfolio from IBKR
-        if: github.event_name != 'push'
-        env:
-          IBKR_FLEX_TOKEN: ${{ secrets.IBKR_FLEX_TOKEN }}
-          IBKR_FLEX_QUERY_ID: ${{ secrets.IBKR_FLEX_QUERY_ID }}
-          IBKR_ACCOUNT_ID: ${{ secrets.IBKR_ACCOUNT_ID }}
-          SYNC_BACKUP: ${{ github.event.schedule == '45 17 * * 2-6' }}
-        run: python3 scripts/ibkr_sync.py
-
-      - name: Store the new private data
-        if: github.event_name != 'push'
-        run: python3 scripts/private_store.py push "$DATA_DIR"
-
-      # GitHub switches off schedules in repositories with no activity for 60 days; this keeps ours running.
-      - name: Record the sync date
-        if: github.event_name != 'push' && github.ref == 'refs/heads/main'
-        run: |
-          date -u +%F > .github/last-sync
-          git config user.name "Inflection Research bot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add .github/last-sync
-          git diff --cached --quiet || { git commit -m "Record daily sync"; git push; }
+      - run: |
+          c(){ echo "CHECK $1: ${*:2}"; }
+          U=https://zudjyrrlapsttirjmadr.supabase.co; D=inflection-research.com
+          c webhook "$(curl -s -w ' [%{http_code}]' -X POST $U/functions/v1/stripe-webhook -H 'stripe-signature: t=1,v1=00' -d '{}')"
+          for p in "" home/ subscribe/ research/ portfolio/ about/ contact/ admin/ login/ nope/ favicon.svg robots.txt sitemap.xml data/portfolio.json data/security-info.json; do c "page /$p" "$(curl -s -o /dev/null -w '%{http_code}' https://$D/$p)"; done
+          c http-redirect "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' http://$D/)"; c www "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' https://www.$D/)"
+          c cert "$(echo | openssl s_client -connect $D:443 -servername $D 2>/dev/null | openssl x509 -noout -enddate)"
+          c pay-links "$(for l in aFa00kfsMgJob6O0Tcf7i00 cNi9AU4O8bp42AidFYf7i01; do curl -s -o /dev/null -w '%{http_code} ' https://buy.stripe.com/$l; done)"
+          q(){ curl -s "https://dns.google/resolve?name=$1&type=$2" | python3 -c "import sys,json;print(' | '.join(a['data'] for a in json.load(sys.stdin).get('Answer',[])) or 'NONE')"; }
+          c MX "$(q $D MX)"; c TXT "$(q $D TXT)"; c DMARC "$(q _dmarc.$D TXT)"; c DKIM1 "$(q selector1._domainkey.$D CNAME)"; c DKIM2 "$(q selector2._domainkey.$D CNAME)"
+          c raw-history "$(curl -s -o /dev/null -w '%{http_code}' https://raw.githubusercontent.com/InflectionResearch/Inflection-Research-Site/portfolio-v3/data/portfolio.json)"
 
       - uses: actions/configure-pages@v5
         if: github.ref == 'refs/heads/main'
