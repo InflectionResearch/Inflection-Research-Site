@@ -1,6 +1,6 @@
 # Inflection Research website
 
-Static site for [inflection-research.com](https://inflection-research.com), served by GitHub Pages.
+Static site for [inflection-research.com](https://inflection-research.com), served by Cloudflare. Every push to `main` publishes it.
 
 ## Structure
 
@@ -23,8 +23,8 @@ Static site for [inflection-research.com](https://inflection-research.com), serv
 | `scripts/ibkr_sync.py` | Pulls the IBKR Activity Flex Query (one account only) and writes percentages-only portfolio data. |
 | `scripts/market.py` | Index history, beta, forward P/E, market cap and sector lookup (Yahoo Finance). |
 | `scripts/sync_config.json` | Indexes to compare with, optional sector/name overrides and symbols to leave out. |
-| `.github/workflows/sync-and-deploy.yml` | Runs the sync each weekday morning and deploys the site (Pages source: GitHub Actions). |
-| `CNAME` | Custom domain for GitHub Pages |
+| `.github/workflows/sync-and-deploy.yml` | Runs the sync each weekday morning. |
+| `wrangler.jsonc`, `.assetsignore`, `_headers` | Cloudflare settings: how the site is served, files never published, security headers |
 
 ## IBKR sync
 
@@ -35,7 +35,7 @@ The public file never includes the account number, share counts, cash balances o
 
 ## Portfolio data format
 
-The portfolio data is stored privately in Supabase, never in this public repository. It (version 2) holds `asOf`, `inception`, `cashWeight`, `beta`,
+The portfolio data is stored privately in Supabase, never in this repository. It (version 2) holds `asOf`, `inception`, `cashWeight`, `beta`,
 `returns` (`ytd`, `since` and one entry per completed calendar year, for the portfolio and each index),
 `holdings[]`, `trades[]` and `history` (daily levels for the two charts, over the portfolio's own dates).
 `avgPriceUsd` estimates the US-listed price behind each CDR purchase; `peg` is forward P/E over next fiscal year's expected earnings growth.
