@@ -1,0 +1,11 @@
+# Files in this repository that must not be published on the website
+.*
+CNAME
+README.md
+wrangler.jsonc
+package.json
+package-lock.json
+node_modules
+scripts
+supabase
+data

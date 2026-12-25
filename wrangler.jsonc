@@ -1,0 +1,11 @@
+{
+  // Cloudflare hosting for inflection-research.com. Every push to main publishes the site.
+  "name": "inflection-research-site",
+  "compatibility_date": "2026-12-17",
+  "workers_dev": true,
+  "assets": {
+    "directory": ".",
+    "html_handling": "force-trailing-slash",
+    "not_found_handling": "404-page"
+  }
+}

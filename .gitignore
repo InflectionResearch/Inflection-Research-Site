@@ -3,3 +3,6 @@ __pycache__/
 
 # Private portfolio data lives in Supabase, never in this public repository
 /data/
+
+.wrangler/
+node_modules/
