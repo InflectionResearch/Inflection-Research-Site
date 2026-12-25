@@ -34,7 +34,7 @@
     var r = D.returns.portfolio, spx = D.returns.indexes.filter(function (x) { return x.key === "sp500"; })[0], inc = parseD(D.inception);
     function stat(k, v, extra) { return '<div class="stat' + (extra ? " span2" : "") + '"><div class="k">' + k + '</div><div class="v' + (extra ? " lead" : "") + '">' + v + "</div></div>"; }
     $("#heroStats").innerHTML = stat("Since inception · " + MONTHS[inc.getUTCMonth()] + " " + inc.getUTCFullYear(), pct(r.since), true) +
-      stat("YTD", pct(r.ytd)) + (spx ? stat("vs S&amp;P 500", pts(minus(r.since, spx.since))) : "") +
+      stat("YTD", pct(r.ytd)) + (spx ? stat("vs S&amp;P 500, same period", pts(minus(r.since, spx.since))) : "") +
       stat("Beta", fixed(D.beta, 2)) + stat("Positions", D.holdings.length);
     $("#asOf").textContent = "Prices as of " + fmtD(parseD(D.asOf)) + " close";
   }
@@ -85,7 +85,7 @@
       el("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), "class": z ? "zero" : "grid" }, svg);
       el("text", { x: W - R + 8, y: y(v) + 4 }, svg).textContent = z ? "0.00%" : pct(v);
     }
-    var ticks = Math.max(2, Math.min(6, Math.floor((W - L - R) / 110)));
+    var ticks = Math.max(2, Math.min(6, n, Math.floor((W - L - R) / 110)));
     for (var k = 0; k < ticks; k++) {
       var i = Math.round(k * (n - 1) / (ticks - 1));
       el("text", { x: x(i), y: H - 6, "text-anchor": k === 0 ? "start" : k === ticks - 1 ? "end" : "middle" }, svg).textContent =

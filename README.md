@@ -16,7 +16,9 @@ Static site for [inflection-research.com](https://inflection-research.com), serv
 | `data/portfolio.json` | Portfolio data, written by `scripts/ibkr_sync.py` (sample data until the first IBKR sync). |
 | `data/trade-notes.json` | Optional notes shown under trades, keyed `YYYY-MM-DD:TICKER`. |
 | `scripts/ibkr_sync.py` | Pulls the IBKR Activity Flex Query (one account only) and writes percentages-only portfolio data. |
-| `scripts/sync_config.json` | Benchmark, sector labels, display names and symbols to leave out. |
+| `scripts/market.py` | Index history, beta, forward P/E, market cap and sector lookup (Yahoo Finance). |
+| `scripts/sync_config.json` | Indexes to compare with, optional sector/name overrides and symbols to leave out. |
+| `data/security-info.json` | Automatic cache of each ticker's sector and underlying US stock. New trades are added by the sync. |
 | `.github/workflows/sync-and-deploy.yml` | Runs the sync each weekday morning and deploys the site (Pages source: GitHub Actions). |
 | `CNAME` | Custom domain for GitHub Pages |
 
@@ -29,9 +31,9 @@ The public file never includes the account number, share counts, cash balances o
 
 ## Portfolio data format
 
-`data/portfolio.json` holds `syncedAt`, `inception`, `cash`, `showDollarAmounts` (keep `false` on the public site),
-`holdings[]` (`ticker`, `name`, `sector`, `shares`, `avgCost`, `price`, `dayChangePct`, `isNew`),
-`trades[]` (`date`, `action`, `ticker`, `quantity`, `price`, `weightBefore`, `weightAfter`, `realizedReturnPct`, `note`)
-and `history` (`dates`, `portfolio`, `benchmark` index levels, `benchmarkName`).
+`data/portfolio.json` (version 2) holds `asOf`, `inception`, `cashWeight`, `beta`,
+`returns` (`ytd`, `since` and one entry per completed calendar year, for the portfolio and each index),
+`holdings[]`, `trades[]` and `history` (daily levels for the two charts).
+Weights are shifted slightly on purpose, and average prices leave out commission, so account size can't be worked out.
 
 Nothing on this site is investment advice.
