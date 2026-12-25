@@ -27,32 +27,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Fetch the previous private data
-        if: github.event_name != 'push'
-        run: python3 scripts/private_store.py pull "$DATA_DIR"
-
-      - name: Sync portfolio from IBKR
-        if: github.event_name != 'push'
-        env:
-          IBKR_FLEX_TOKEN: ${{ secrets.IBKR_FLEX_TOKEN }}
-          IBKR_FLEX_QUERY_ID: ${{ secrets.IBKR_FLEX_QUERY_ID }}
-          IBKR_ACCOUNT_ID: ${{ secrets.IBKR_ACCOUNT_ID }}
-          SYNC_BACKUP: ${{ github.event.schedule == '45 17 * * 2-6' }}
-        run: python3 scripts/ibkr_sync.py
-
-      - name: Store the new private data
-        if: github.event_name != 'push'
-        run: python3 scripts/private_store.py push "$DATA_DIR"
-
-      # GitHub switches off schedules in repositories with no activity for 60 days; this keeps ours running.
-      - name: Record the sync date
-        if: github.event_name != 'push' && github.ref == 'refs/heads/main'
-        run: |
-          date -u +%F > .github/last-sync
-          git config user.name "Inflection Research bot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add .github/last-sync
-          git diff --cached --quiet || { git commit -m "Record daily sync"; git push; }
+      - run: |
+          U=https://zudjyrrlapsttirjmadr.supabase.co; K=sb_publishable_L-rUpJtHFTzX1brO3HqY-g_ucSFpuE0; O="Origin: https://inflection-research.com"; J="content-type: application/json"
+          t(){ echo "CHECK $1: $(curl -s -w ' [%{http_code}]' "${@:2}" | head -c 300)"; }
+          t "signup preflight" -X OPTIONS "$U/functions/v1/signup" -H "$O" -H "access-control-request-method: POST" -H "access-control-request-headers: apikey,content-type"
+          t "signup invalid" -X POST "$U/functions/v1/signup" -H "$O" -H "$J" -H "apikey: $K" -d '{"first":"","last":"","email":"x","password":"y"}'
+          t "signup other site" -X POST "$U/functions/v1/signup" -H "Origin: https://example.com" -H "$J" -d '{}'
+          t "wrong login" -X POST "$U/auth/v1/token?grant_type=password" -H "$O" -H "$J" -H "apikey: $K" -d '{"email":"nobody@example.com","password":"not-a-real-one"}'
+          t "portfolio signed out" -X POST "$U/rest/v1/rpc/get_document" -H "$O" -H "$J" -H "apikey: $K" -d '{"doc":"portfolio"}'
+          t "sync_read signed out" -X POST "$U/rest/v1/rpc/sync_read" -H "$J" -H "apikey: $K" -d '{}'
+          t "members table" "$U/rest/v1/members?select=*" -H "apikey: $K"
+          t "sync without identity" "$U/functions/v1/portfolio-sync"
 
       - uses: actions/configure-pages@v5
         if: github.ref == 'refs/heads/main'
