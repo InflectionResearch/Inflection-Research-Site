@@ -1,0 +1,65 @@
+{
+ "AMZN:CAD": {
+  "sector": "Consumer",
+  "underlying": "AMZN",
+  "yahoo": "AMZN.TO"
+ },
+ "BE:CAD": {
+  "sector": "Industrials",
+  "underlying": "BE",
+  "yahoo": "BE.TO"
+ },
+ "CLS:USD": {
+  "sector": "Technology",
+  "underlying": "CLS",
+  "yahoo": "CLS"
+ },
+ "FA:USD": {
+  "sector": "Industrials",
+  "underlying": "FA",
+  "yahoo": "FA"
+ },
+ "HOOD:CAD": {
+  "yahoo": "HOOD.TO"
+ },
+ "HPS.A:CAD": {
+  "sector": "Industrials",
+  "underlying": "HPS-A.TO",
+  "yahoo": "HPS-A.TO"
+ },
+ "MRVL:USD": {
+  "sector": "Technology",
+  "underlying": "MRVL",
+  "yahoo": "MRVL"
+ },
+ "MSFT:CAD": {
+  "sector": "Technology",
+  "underlying": "MSFT",
+  "yahoo": "MSFT.TO"
+ },
+ "NVDA:CAD": {
+  "sector": "Technology",
+  "underlying": "NVDA",
+  "yahoo": "NVDA.TO"
+ },
+ "PRL:CAD": {
+  "sector": "Financials",
+  "underlying": "PRL.TO",
+  "yahoo": "PRL.TO"
+ },
+ "SEZL:USD": {
+  "sector": "Financials",
+  "underlying": "SEZL",
+  "yahoo": "SEZL"
+ },
+ "SOFI:USD": {
+  "sector": "Financials",
+  "underlying": "SOFI",
+  "yahoo": "SOFI"
+ },
+ "UBER:CAD": {
+  "sector": "Technology",
+  "underlying": "UBER",
+  "yahoo": "UBER.TO"
+ }
+}
