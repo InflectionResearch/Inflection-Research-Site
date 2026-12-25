@@ -183,6 +183,7 @@
     var rz; window.addEventListener("resize", function () { clearTimeout(rz); rz = setTimeout(renderCharts, 80); });
   }
 
+  if (!window.IRAccess || !window.IRAccess.signedIn()) return;
   fetch("../data/portfolio.json", { cache: "no-cache" })
     .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
     .then(boot)

@@ -14,6 +14,12 @@
     });
   }
 
+  var signin = document.querySelector(".nav-signin");
+  if (signin && window.IRAccess && window.IRAccess.signedIn()) {
+    signin.textContent = "Sign out";
+    signin.addEventListener("click", function (e) { e.preventDefault(); window.IRAccess.signOut(); window.location.href = signin.getAttribute("href"); });
+  }
+
   document.querySelectorAll("[data-copy]").forEach(function (btn) {
     btn.addEventListener("click", function () {
       var text = btn.getAttribute("data-copy"), label = btn.textContent;

@@ -1,18 +1,19 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="locked">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Portfolio | Inflection Research</title>
-<meta name="description" content="The Inflection Research portfolio in public: holdings, returns against the S&P 500 and every trade with its reasoning.">
+<meta name="description" content="The Inflection Research portfolio in public: holdings, returns against the S&P 500 and every trade.">
 <link rel="canonical" href="https://inflection-research.com/portfolio/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Inflection Research">
 <meta property="og:title" content="Portfolio | Inflection Research">
-<meta property="og:description" content="The Inflection Research portfolio in public: holdings, returns against the S&P 500 and every trade with its reasoning.">
+<meta property="og:description" content="The Inflection Research portfolio in public: holdings, returns against the S&P 500 and every trade.">
 <meta property="og:url" content="https://inflection-research.com/portfolio/">
 <meta property="og:image" content="https://inflection-research.com/assets/img/og-image.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="robots" content="noindex">
 <meta name="theme-color" content="#1c2a45">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="icon" href="../favicon-32.png" sizes="32x32" type="image/png">
@@ -22,6 +23,10 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=IBM+Plex+Mono:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="../assets/css/site.css">
 <link rel="stylesheet" href="../assets/css/portfolio.css">
+<style>.locked body { visibility: hidden; }</style>
+<script src="../assets/js/access.js"></script>
+<script>IRAccess.require("portfolio");</script>
+<noscript><meta http-equiv="refresh" content="0; url=../login/"></noscript>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -35,6 +40,7 @@
 <a href="../portfolio/" aria-current="page">Portfolio</a>
 <a href="../about/">About</a>
 <a href="../contact/">Contact</a>
+<a class="nav-signin" href="../login/">Sign in</a>
     </nav>
   </div>
 </header>

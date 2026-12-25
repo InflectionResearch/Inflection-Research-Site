@@ -198,3 +198,8 @@ a:hover { color: var(--fg); }
 @media (max-width: 760px) { .site-footer .wrap { grid-template-columns: 1fr 1fr; } .site-footer .wrap > div:first-child { grid-column: 1 / -1; } }
 
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; animation: none !important; } }
+
+.nav a.nav-signin { margin-left: 8px; border: 1.5px solid rgba(46, 177, 223, .6); color: var(--on-navy); }
+.nav a.nav-signin:hover { background: var(--cyan); border-color: var(--cyan); color: var(--navy); }
+.band .actions { margin-top: 0; }
+@media (max-width: 780px) { .nav a.nav-signin { margin: 8px 0 0; text-align: center; } }
