@@ -45,7 +45,7 @@
       <p class="eyebrow">Portfolio</p>
       <h1>The portfolio, in public</h1>
       <p class="lede">Our own account, published openly: holdings, weights, returns and every trade with the reasoning behind it.</p>
-      <p class="sync"><span class="dot" aria-hidden="true"></span><span id="synced">Loading the latest data</span></p>
+      <p class="sync" id="asOf">Loading the latest data</p>
     </div>
     <div class="pf-stats" id="heroStats" aria-live="polite"></div>
   </div>
@@ -55,43 +55,51 @@
   <div class="wrap pf-grid">
     <div class="notice" id="sampleNotice" role="note" hidden><span aria-hidden="true">●</span><div><b>Sample data.</b> These holdings, trades and returns are placeholders while the brokerage connection is being set up. They are not a real account or current prices.</div></div>
 
-    <section class="card" aria-labelledby="perf-h">
-      <div class="card-head">
-        <div><h2 id="perf-h">Performance</h2><p class="card-note">Total return, rebased to 0% at the start of the range</p></div>
-        <div class="seg" role="group" aria-label="Time range" id="ranges">
-          <button type="button" data-r="3M" aria-pressed="false">3M</button>
-          <button type="button" data-r="YTD" aria-pressed="true">YTD</button>
-          <button type="button" data-r="1Y" aria-pressed="false">1Y</button>
-          <button type="button" data-r="ALL" aria-pressed="false">All</button>
-        </div>
+    <section class="card" aria-labelledby="ret-h">
+      <div class="card-head"><div><h2 id="ret-h">Returns vs indexes</h2><p class="card-note">Difference is the portfolio's return minus the index's, in percentage points</p></div></div>
+      <div class="table-scroll"><table class="returns" id="returns"><thead></thead><tbody></tbody></table></div>
+      <p class="fine" id="retFine"></p>
+    </section>
+
+    <section class="card" aria-labelledby="ytd-h">
+      <div class="card-head"><div><h2 id="ytd-h">Year to date</h2><p class="card-note" id="ytdNote"></p></div></div>
+      <div class="legend" id="ytdLegend"></div>
+      <div class="chart-box" id="ytdBox">
+        <svg class="chart" id="ytdChart" role="img" aria-label="Year to date: portfolio and four indexes. The same returns are in the table above."></svg>
+        <div class="tip" id="ytdTip" hidden></div>
       </div>
-      <div class="legend" id="legend"></div>
-      <div class="chart-box" id="chartBox">
-        <svg id="chart" role="img" aria-label="Portfolio return versus the benchmark over the selected range"></svg>
-        <div class="tip" id="tip" hidden></div>
+    </section>
+
+    <section class="card" aria-labelledby="since-h">
+      <div class="card-head"><div><h2 id="since-h">Since inception</h2><p class="card-note" id="sinceNote"></p></div></div>
+      <div class="legend" id="sinceLegend"></div>
+      <div class="chart-box" id="sinceBox">
+        <svg class="chart" id="sinceChart" role="img" aria-label="Since inception: portfolio and four indexes. The same returns are in the table above."></svg>
+        <div class="tip" id="sinceTip" hidden></div>
       </div>
     </section>
 
     <section class="card" aria-labelledby="hold-h">
-      <div class="card-head">
-        <div><h2 id="hold-h">Holdings</h2><p class="card-note" id="holdNote"></p></div>
-        <label class="switch" for="showMoney" id="moneySwitch" hidden><input type="checkbox" id="showMoney"><span aria-hidden="true"></span>Show dollar amounts</label>
-      </div>
+      <div class="card-head"><div><h2 id="hold-h">Holdings</h2><p class="card-note">Select a column heading to sort</p></div></div>
       <div class="table-scroll">
         <table id="holdings">
           <thead><tr>
             <th scope="col">Position</th>
+            <th scope="col" class="left">Sector</th>
             <th scope="col"><button type="button" data-k="weight" data-dir="desc">Weight</button></th>
-            <th scope="col"><button type="button" data-k="ret">Return</button></th>
-            <th scope="col"><button type="button" data-k="day">Day</button></th>
-            <th scope="col" class="money" hidden>Shares</th>
-            <th scope="col" class="money" hidden>Avg cost</th>
-            <th scope="col" class="money" hidden>Value</th>
+            <th scope="col"><button type="button" data-k="avg" data-dir="">Avg price</button></th>
+            <th scope="col"><button type="button" data-k="px" data-dir="">Last price</button></th>
+            <th scope="col"><button type="button" data-k="ret" data-dir="">Return</button></th>
+            <th scope="col"><button type="button" data-k="beta" data-dir="">Beta</button></th>
+            <th scope="col"><button type="button" data-k="pe" data-dir="">Fwd P/E</button></th>
+            <th scope="col"><button type="button" data-k="cap" data-dir="">Market cap</button></th>
+            <th scope="col"><button type="button" data-k="high" data-dir="">From 52-wk high</button></th>
           </tr></thead>
           <tbody></tbody>
           <tfoot></tfoot>
         </table>
       </div>
+      <p class="fine">Weights are approximate. Average prices and returns exclude commission. Beta uses two years of weekly returns against the S&amp;P 500. For CDRs, beta, P/E and market cap are for the underlying US company.</p>
     </section>
 
     <div class="pf-split">

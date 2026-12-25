@@ -86,10 +86,15 @@ def identify(ticker, currency, exchange, desc, isin):
     """{yahoo, underlying, sector} for one holding. CDRs map to the US company behind them."""
     out = {"yahoo": listing_symbol(ticker, currency, exchange)}
     if is_cdr(desc):
-        name = _company(desc)
-        cands = [q for q in _search(name) if q.get("quoteType") == "EQUITY" and q.get("exchange") in US_EXCHANGES]
-        cands.sort(key=lambda q: q.get("symbol") != ticker)  # prefer the same ticker when it's offered
-        hit = cands[0] if cands else None
+        name, hit = _company(desc), None
+        first = name.split()[0] if name else ticker
+        for q in (name, ticker, first):  # full company name, then the ticker, then the first word
+            found = [r for r in _search(q) if r.get("quoteType") == "EQUITY" and r.get("exchange") in US_EXCHANGES
+                     and first in f"{r.get('longname', '')} {r.get('shortname', '')}".upper()]
+            found.sort(key=lambda r: r.get("symbol") != ticker)  # prefer the same ticker when it's offered
+            if found:
+                hit = found[0]
+                break
         if hit:
             out["underlying"] = hit["symbol"]
     else:
