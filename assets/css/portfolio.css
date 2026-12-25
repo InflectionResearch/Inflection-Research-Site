@@ -131,3 +131,8 @@ th.left, td.left { text-align: left; }
 #holdings thead th { white-space: normal; vertical-align: bottom; line-height: 1.3; }
 #holdings thead button { white-space: normal; text-align: right; }
 #holdings tbody .num { font-size: 14px; }
+#holdings thead button:not([data-dir="asc"]):not([data-dir="desc"])::after { display: none; }
+#holdings thead button::after { width: auto; }
+#holdings th button[data-k="weight"] { white-space: nowrap; }
+.swipe { display: none; }
+@media (max-width: 720px) { .swipe { display: inline; } }
