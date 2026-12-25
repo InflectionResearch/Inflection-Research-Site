@@ -203,3 +203,12 @@ a:hover { color: var(--fg); }
 .nav a.nav-signin:hover { background: var(--cyan); border-color: var(--cyan); color: var(--navy); }
 .band .actions { margin-top: 0; }
 @media (max-width: 780px) { .nav a.nav-signin { margin: 8px 0 0; text-align: center; } }
+
+.intro { max-width: 44em; font-size: 19px; color: var(--fg-2); }
+.intro p { margin: 0 0 16px; }
+.places { border-top: 1px solid var(--line-strong); }
+.places a { display: grid; grid-template-columns: 200px minmax(0, 1fr) auto; gap: 4px 24px; align-items: baseline; padding: 20px 4px; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--fg-2); }
+.places a::after { content: "→"; color: var(--accent-ink); font-weight: 700; }
+.places strong { font-size: 20px; color: var(--fg); }
+.places a:hover strong { color: var(--accent-ink); }
+@media (max-width: 640px) { .places a { grid-template-columns: minmax(0, 1fr) auto; } .places span { grid-row: 2; } .places a::after { grid-column: 2; grid-row: 1; } }

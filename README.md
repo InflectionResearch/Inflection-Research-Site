@@ -6,8 +6,9 @@ Static site for [inflection-research.com](https://inflection-research.com), serv
 
 | Path | What it is |
 |---|---|
-| `index.html` | Public home page |
-| `login/` | Access-code page. `?next=portfolio` opens the portfolio after sign-in |
+| `index.html` | Login page, the front door. `?next=portfolio` opens that page after sign-in |
+| `home/` | Home page: who we are and what we do |
+| `login/` | Forwards to the front door |
 | `assets/js/access.js` | List of valid codes (as hashes) and the check used by members-only pages |
 | `research/` | Research library (report cards) |
 | `portfolio/` | Members-only portfolio page, rendered from `data/portfolio.json` |

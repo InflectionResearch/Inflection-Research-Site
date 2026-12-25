@@ -109,6 +109,3 @@ a { color: var(--cyan); }
   .spin { animation: none; transform: rotateY(-14deg); }
   .buy-icon, .code-box.bad { animation: none; }
 }
-
-.gate-home { margin-top: 14px; color: var(--muted); font-size: 15px; text-decoration: none; padding: 8px 12px; }
-.gate-home:hover { color: var(--white); }

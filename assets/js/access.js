@@ -8,7 +8,7 @@
     "44257b46e46494efb498e6a68c0831e6289d7f81f564c1aee2080afa89ab99cc"
   ];
   var KEY = "ir_access";
-  var PAGES = { portfolio: "portfolio/", research: "research/" };  // where a sign-in may lead
+  var PAGES = { home: "home/", research: "research/", portfolio: "portfolio/", about: "about/", contact: "contact/" };  // where a sign-in may lead
 
   // Compact SHA-256 (works without HTTPS, unlike crypto.subtle).
   function sha256(ascii) {
@@ -59,10 +59,10 @@
       return read() === hash ? true : null;
     },
     signOut: function () { stores().forEach(function (s) { try { s.removeItem(KEY); } catch (e) { /* blocked */ } }); },
-    page: function (name) { return PAGES.hasOwnProperty(name) ? PAGES[name] : PAGES.portfolio; },
+    page: function (name) { return PAGES.hasOwnProperty(name) ? PAGES[name] : PAGES.home; },
     require: function (name) {  // members-only pages start hidden and open only with a valid code
       if (this.signedIn()) document.documentElement.classList.remove("locked");
-      else window.location.replace("../login/?next=" + name);
+      else window.location.replace("../" + (name === "home" ? "" : "?next=" + name));
     }
   };
 })();
