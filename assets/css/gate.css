@@ -97,6 +97,37 @@ a { color: var(--cyan); }
 .plain { font: 600 15px var(--f-sans); color: var(--cyan-soft); background: none; border: 0; min-height: 44px; cursor: pointer; }
 .plain:hover { text-decoration: underline; text-underline-offset: 3px; }
 
+.from { margin: 26px 0 0; font-weight: 700; font-size: 18px; }
+.from + .look { margin-top: 16px; }
+button.top-link { background: none; font-family: var(--f-sans); cursor: pointer; }
+
+/* ---------- Subscription page ---------- */
+.plans { width: 100%; max-width: 760px; margin: 0 auto; padding: 56px 24px 88px; flex: 1; }
+.plans form, .plans section { display: grid; gap: 20px; outline: none; }
+.plans h1 { margin: 0; font-size: clamp(34px, 5vw, 48px); line-height: 1.08; letter-spacing: -0.025em; text-wrap: balance; }
+.plans .lede { margin: 0 0 8px; color: #d3dcec; font-size: 18px; overflow-wrap: anywhere; }
+.plans fieldset { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; min-width: 0; }
+.choice { position: relative; display: grid; align-content: start; gap: 8px; padding: 24px; border: 1.5px solid var(--line); border-radius: 14px; background: rgba(255, 255, 255, .04); cursor: pointer; }
+.choice:hover { border-color: rgba(46, 177, 223, .6); }
+.choice:has(input:checked) { border-color: var(--cyan); background: rgba(46, 177, 223, .12); }
+.choice:has(input:focus-visible) { outline: 2px solid var(--cyan); outline-offset: 3px; }
+.choice input { position: absolute; top: 24px; right: 22px; width: 20px; height: 20px; margin: 0; accent-color: var(--cyan); }
+.choice .name { font-weight: 700; font-size: 18px; padding-right: 34px; }
+.choice .tag { display: inline-block; margin-left: 6px; font-size: 13px; padding: 2px 8px; border-radius: 6px; background: var(--cyan); color: var(--navy); white-space: nowrap; }
+.choice .price { color: #d6deec; }
+.choice .price b { font-size: 34px; letter-spacing: -0.02em; color: var(--white); font-variant-numeric: tabular-nums; }
+.choice .note { color: var(--muted); font-size: 15px; }
+.plans .btn { text-decoration: none; }
+.plans .small { margin: 0; font-size: 14.5px; color: var(--muted); text-align: center; }
+.plans .code-msg:empty { display: none; }
+#pass, #done { max-width: 460px; margin: 0 auto; }
+#pass label { display: grid; gap: 6px; font-size: 14.5px; font-weight: 600; color: #d6deec; }
+#pass label input { width: 100%; height: 52px; padding: 0 14px; border-radius: 10px; border: 1.5px solid var(--line); background: rgba(255, 255, 255, .05); color: var(--white); font: 500 16px var(--f-sans); }
+#pass label input:focus { outline: none; border-color: var(--cyan); }
+#pass label input::placeholder { color: var(--muted); opacity: 1; }
+.picked { margin: 0; display: flex; justify-content: space-between; gap: 6px 16px; flex-wrap: wrap; padding: 16px 0; border-block: 1px solid var(--line); font-size: 18px; }
+@media (max-width: 620px) { .plans { padding: 36px 20px 64px; } .plans fieldset { grid-template-columns: minmax(0, 1fr); } }
+
 .gate-footer { background: var(--navy-deep); padding: 0 20px 36px; }
 .gate-footer p { max-width: 760px; margin: 0 auto; padding-top: 22px; border-top: 1px solid rgba(255, 255, 255, .08); font-size: 13px; color: #8e9cb6; text-align: center; line-height: 1.6; }
 

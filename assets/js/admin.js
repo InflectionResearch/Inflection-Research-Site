@@ -11,14 +11,14 @@
   }
   function load() {
     return IR.admin("members").then(function (list) {
-      var waiting = list.filter(function (m) { return m.status === "pending"; }).length;
+      var waiting = list.filter(function (m) { return m.status === "pending" && m.password_set; }).length;
       count.textContent = list.length + (list.length === 1 ? " account" : " accounts") + (waiting ? ", " + waiting + " waiting for access" : "");
       rows.textContent = "";
       list.sort(function (a, b) { return (b.status === "pending") - (a.status === "pending"); }).forEach(function (m) {
         var tr = document.createElement("tr"); rows.appendChild(tr);
-        cell(tr, (m.first_name + " " + m.last_name).trim() || "No name"); cell(tr, m.email); cell(tr, day(m.created_at));
+        cell(tr, (m.first_name + " " + m.last_name).trim() || "No name"); cell(tr, m.email); cell(tr, m.plan === "yearly" ? "Yearly" : m.plan === "monthly" ? "Monthly" : "None yet"); cell(tr, day(m.created_at));
         cell(tr, m.devices.length ? m.devices.map(function (d) { return d.label || "Device"; }).join(", ") : "None yet");
-        var st = cell(tr, ""), chip = document.createElement("span"); chip.className = "chip " + m.status; chip.textContent = m.is_admin ? "You (owner)" : LABEL[m.status]; st.appendChild(chip);
+        var st = cell(tr, ""), chip = document.createElement("span"); chip.className = "chip " + m.status; chip.textContent = m.is_admin ? "You (owner)" : m.status === "pending" && !m.password_set ? "Unfinished" : LABEL[m.status]; st.appendChild(chip);
         var act = cell(tr, ""); if (m.is_admin) return;
         if (m.status === "active") button(act, "Pause", false, function () { return IR.admin("set_status", { member: m.id, new_status: "paused" }); });
         else button(act, "Give access", true, function () { return IR.admin("set_status", { member: m.id, new_status: "active" }); });

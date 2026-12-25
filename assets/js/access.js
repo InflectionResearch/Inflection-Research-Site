@@ -24,12 +24,20 @@
   }
   function remember(s) { set("ir_member", s && s.state === "active" ? JSON.stringify({ admin: !!s.is_admin }) : null); return s; }
 
+  function call(name, body, token) {
+    var headers = { "Content-Type": "application/json", apikey: KEY };
+    if (token) headers.Authorization = "Bearer " + token;
+    return fetch(URL_ + "/functions/v1/" + name, { method: "POST", headers: headers, body: JSON.stringify(body) }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (b) { if (!r.ok) { var e = new Error(name); e.code = b.error || "server"; throw e; } return b; });
+    });
+  }
+
   var IR = window.IRAccess = {
     storageWorks: function () { var ok = set("ir_test", "1"); set("ir_test", null); return ok; },
     page: function (name) { return Object.prototype.hasOwnProperty.call(PAGES, name) ? PAGES[name] : PAGES.home; },
     // What the last check said, so pages open without a flash. Never used to protect data.
     hint: function () { try { return get("ir_session") ? JSON.parse(get("ir_member")) : null; } catch (e) { return null; } },
-    // {state: signed_out | pending | paused | device_limit | active, first_name, is_admin}. Rejects if the check couldn't run.
+    // {state: signed_out | pending | paused | device_limit | active, first_name, is_admin; plan and password_set while pending}. Rejects if the check couldn't run.
     check: function () {
       return client.auth.getSession().then(function (r) {
         if (!r.data.session) { if (r.error && r.error.name === "AuthRetryableFetchError") throw r.error; return { state: "signed_out" }; }
@@ -40,9 +48,16 @@
       }).then(remember);
     },
     signIn: function (email, password) { return client.auth.signInWithPassword({ email: email, password: password }).then(function (r) { if (r.error) throw r.error; return IR.check(); }); },
+    // Step 1: name and email. The server creates the account and signs this browser in.
     signUp: function (details) {
-      return fetch(URL_ + "/functions/v1/signup", { method: "POST", headers: { "Content-Type": "application/json", apikey: KEY }, body: JSON.stringify(details) })
-        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (b) { if (!r.ok) { var e = new Error("signup"); e.code = b.error || "server"; throw e; } return b; }); });
+      return call("signup", details).then(function (t) { return client.auth.setSession({ access_token: t.access_token, refresh_token: t.refresh_token }); })
+        .then(function (r) { if (r.error) throw r.error; return IR.check(); });
+    },
+    choosePlan: function (plan) { return client.rpc("choose_plan", { new_plan: plan }).then(function (r) { if (r.error) throw r.error; }); },
+    // Last step: works once per account, then signs in again with the new password.
+    firstPassword: function (email, password) {
+      return client.auth.getSession().then(function (r) { return call("first-password", { password: password }, r.data.session && r.data.session.access_token); })
+        .then(function () { return IR.signIn(email, password); });
     },
     signOut: function () { remember(null); return client.auth.signOut({ scope: "local" }).catch(function () {}).then(function () { set("ir_session", null); }); },
     document: function (name) { return client.rpc("get_document", { doc: name }).then(function (r) { if (r.error) throw r.error; return r.data; }); },

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Choose your plan | Inflection Research</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1c2a45">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<link rel="stylesheet" href="../assets/css/gate.css">
+</head>
+<body>
+<header class="top">
+  <a class="gate-brand" href="../home/" aria-label="Inflection Research home"><svg aria-hidden="true" focusable="false" viewBox="243 261 610 421"><path fill="#ffffff" d="M243,682 L243,536 L324,536 L324,682 Z"/><path fill="#ffffff" d="M370,682 L370,457 L451,457 L451,682 Z"/><path fill="#ffffff" d="M497,682 L497,484.66 L579,405.37 L579,682 Z"/><path fill="#2eb1df" d="M243,464.06 L387.22,329.93 L485.34,406.46 L497,395.19 L497,261 L579,261 L579,365.97 L487.87,454.09 L389.27,377.19 L243,513.22 Z"/><path fill="#2eb1df" d="M619,275 L714,275 A131,131 0 0 1 760.81,528.35 L853,682 L758,682 L671,537 L619,537 L619,462.5 L709,462.5 A55.5,55.5 0 0 0 709,351.5 L619,351.5 Z"/></svg><span>Inflection Research</span></a>
+  <button class="top-link" type="button" id="out">Sign out</button>
+</header>
+<main class="plans" id="main" hidden>
+  <form id="plan" novalidate>
+    <h1 id="planTitle">Choose your plan</h1>
+    <p class="lede">Both plans include every research report and the live portfolio.</p>
+    <fieldset>
+      <legend class="sr-only">Plan</legend>
+      <label class="choice"><input type="radio" name="plan" value="monthly" checked>
+        <span class="name">Monthly</span>
+        <span class="price"><b>$29.99</b> USD a month</span>
+        <span class="note">Billed every month</span></label>
+      <label class="choice"><input type="radio" name="plan" value="yearly">
+        <span class="name">Yearly <span class="tag">25% off</span></span>
+        <span class="price"><b>$269.91</b> USD a year</span>
+        <span class="note">Paid in advance. Works out to $22.49 a month, saving $89.97 a year</span></label>
+    </fieldset>
+    <button class="btn" type="submit">Continue</button>
+    <p class="code-msg" id="planMsg" role="status" aria-live="polite"></p>
+    <p class="small">Card payment isn't switched on yet, so you won't be charged today.</p>
+  </form>
+
+  <form id="pass" novalidate hidden>
+    <h1>Choose a password</h1>
+    <p class="lede">Last step. You'll use it with your email to sign in.</p>
+    <input class="sr-only" type="email" name="email" autocomplete="username" tabindex="-1" aria-hidden="true" readonly>
+    <label>Password<input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="72" placeholder="At least 8 characters" required></label>
+    <button class="btn" type="submit">Finish</button>
+    <p class="code-msg" id="passMsg" role="status" aria-live="polite"></p>
+    <button class="plain" type="button" data-back>Back to plans</button>
+  </form>
+
+  <section id="done" tabindex="-1" hidden>
+    <h1 id="doneTitle">You're signed up</h1>
+    <p class="picked"><span id="doneName"></span><b id="donePrice"></b></p>
+    <p class="lede">You haven't been charged. Card payment isn't switched on yet. We'll email <b id="doneEmail"></b> when it opens, and your access starts then.</p>
+    <a class="btn" href="../home/">See the home page</a>
+    <button class="plain" type="button" data-back>Change plan</button>
+  </section>
+</main>
+<footer class="gate-footer">
+  <p>Inflection Research publishes research for educational and informational purposes only. Nothing on this site is investment advice or a recommendation to buy or sell any security. © <span data-year>2026</span> Inflection Research</p>
+</footer>
+<script src="../assets/vendor/supabase-2.121.0.js"></script>
+<script src="../assets/js/access.js"></script>
+<script src="../assets/js/subscribe.js"></script>
+<script>document.querySelectorAll("[data-year]").forEach(function(e){e.textContent=new Date().getFullYear();});</script>
+</body>
+</html>

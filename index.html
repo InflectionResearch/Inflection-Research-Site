@@ -64,15 +64,16 @@
       <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><span>The live portfolio: every holding, return and trade</span></li>
       <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><span>New reports as soon as they're published</span></li>
     </ul>
+    <p class="from">$29.99 USD a month, or 25% off when you pay for a year.</p>
     <a class="look" href="home/">New here? See what it's all about <span aria-hidden="true">→</span></a>
   </section>
 
-  <section class="panel" id="purchase" aria-label="Subscribe or sign in">
+  <section class="panel" id="purchase" aria-label="Sign up or sign in">
     <div class="tabs" role="tablist">
-      <button type="button" role="tab" id="tabJoin" aria-controls="join" aria-selected="true">Subscribe</button>
+      <button type="button" role="tab" id="tabJoin" aria-controls="join" aria-selected="true">Sign up</button>
       <button type="button" role="tab" id="tabCode" aria-controls="signin" aria-selected="false">Sign in</button>
     </div>
-    <p class="why" id="why" hidden>That page is for members. Subscribe to open it, or sign in if you already have an account.</p>
+    <p class="why" id="why" hidden>That page is for members. Sign up to open it, or sign in if you already have an account.</p>
 
     <form id="join" role="tabpanel" aria-labelledby="tabJoin" novalidate>
       <div class="two">
@@ -80,11 +81,10 @@
         <label>Last name<input name="last" type="text" autocomplete="family-name" maxlength="60" required></label>
       </div>
       <label>Email<input name="email" type="email" autocomplete="email" inputmode="email" maxlength="120" required></label>
-      <label>Password<input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="72" placeholder="At least 8 characters" required></label>
       <div class="hp" aria-hidden="true"><label>Website<input name="website" type="text" tabindex="-1" autocomplete="off"></label></div>
-      <button class="btn" type="submit">Create account</button>
+      <button class="btn" type="submit">Continue</button>
       <p class="code-msg" id="joinMsg" role="status" aria-live="polite"></p>
-      <p class="small">Online payment is coming soon. Create your account now and we'll email you with pricing and access. We use your details only to run your account.</p>
+      <p class="small">Next, you'll choose a plan. We use your details only to run your account.</p>
     </form>
 
     <form id="signin" role="tabpanel" aria-labelledby="tabCode" novalidate hidden>

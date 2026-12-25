@@ -7,6 +7,7 @@ Static site for [inflection-research.com](https://inflection-research.com), serv
 | Path | What it is |
 |---|---|
 | `index.html` | Front door: subscribe and sign in. `?next=portfolio` opens that page after sign-in |
+| `subscribe/` | Subscription page: monthly or yearly plan, then a password |
 | `home/` | Home page, open to everyone: who we are and what we do |
 | `login/` | Forwards to the front door |
 | `assets/js/access.js` | Member accounts: sign-in, access check, private data |

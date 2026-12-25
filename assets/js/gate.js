@@ -1,16 +1,15 @@
-/* Front page: create an account, sign in, and show where an account stands. */
+/* Front page: step 1 of signing up (name and email), sign in, and show where an account stands. */
 (function () {
   "use strict";
   var IR = window.IRAccess, $ = function (id) { return document.getElementById(id); };
   var query = window.location.search, next = (/[?&]next=([a-z]+)/.exec(query) || [])[1], target = IR.page(next);
   var STATUS = {
-    pending: ["Your account is ready", "Your subscription isn't active yet. Online payment is coming soon. We'll email you with pricing and switch on your access, then you can sign in here."],
     paused: ["Your subscription is paused", "To start it again, email admin@inflection-research.com."],
     device_limit: ["This account is already on two devices", "Each subscription works on two devices. To replace one, email admin@inflection-research.com."]
   };
   var ERRORS = {
-    exists: "That email already has an account. Use Sign in instead.", invalid: "Check your name and email address.",
-    weak_password: "Choose a longer or less common password, with at least 8 characters.", too_many: "Too many tries. Wait an hour, then try again.",
+    exists: "That email already has an account. Choose Sign in above.", invalid: "Check your name and email address.",
+    too_many: "Too many tries. Wait an hour, then try again.",
     invalid_credentials: "That email and password don't match. Try again.", over_request_rate_limit: "Too many tries. Wait a few minutes, then try again."
   };
 
@@ -31,10 +30,11 @@
 
   function route(s) {  // open the site, or explain why it can't open yet
     if (s.state === "active") { window.location.replace(target); return; }
+    if (s.state === "pending") { window.location.replace("subscribe/"); return; }
     var text = STATUS[s.state];
     if (!text) { show(1); return; }
     bar.hidden = true; $("why").hidden = true; tabs.forEach(function (t) { t[1].hidden = true; });
-    $("statusTitle").textContent = text[0] + (s.state === "pending" && s.first_name ? ", " + s.first_name : "");
+    $("statusTitle").textContent = text[0];
     $("statusText").textContent = text[1]; $("status").hidden = false; $("status").focus();
   }
   $("statusOut").addEventListener("click", function () { IR.signOut().then(function () { show(1, true); }); });
@@ -49,13 +49,12 @@
 
   $("join").addEventListener("submit", function (e) {
     e.preventDefault();
-    var f = e.target, msg = $("joinMsg"), bad = invalid(f, ["first", "last", "email", "password"]);
-    if (bad) { say(msg, !bad.value ? "Fill in every box to continue." : bad.name === "password" ? ERRORS.weak_password : "Check your email address.", "err"); return; }
+    var f = e.target, msg = $("joinMsg"), bad = invalid(f, ["first", "last", "email"]);
+    if (bad) { say(msg, !bad.value ? "Fill in every box to continue." : "Check your email address.", "err"); return; }
     if (!IR.storageWorks()) { say(msg, "Your browser is blocking site data. Allow it for this site and try again.", "err"); return; }
     say(msg, ""); busy(f, true, "Creating your account…");
-    IR.signUp({ first: f.first.value, last: f.last.value, email: f.email.value, password: f.password.value, website: f.website.value })
-      .then(function () { return IR.signIn(f.email.value, f.password.value); })
-      .then(function (s) { f.reset(); route(s); }, function (err) { say(msg, problem(err), "err"); })
+    IR.signUp({ first: f.first.value, last: f.last.value, email: f.email.value, website: f.website.value })
+      .then(function (s) { route(s); }, function (err) { say(msg, problem(err), "err"); })
       .then(function () { busy(f, false); });
   });
 
