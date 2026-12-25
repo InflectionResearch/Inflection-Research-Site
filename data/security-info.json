@@ -20,6 +20,8 @@
   "yahoo": "FA"
  },
  "HOOD:CAD": {
+  "sector": "Financials",
+  "underlying": "HOOD",
   "yahoo": "HOOD.TO"
  },
  "HPS.A:CAD": {
