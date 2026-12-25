@@ -1,68 +1,62 @@
-/* Member access: shared by the login page and every members-only page.
-   Valid codes are stored only as SHA-256 hashes of the normalized code (uppercase, letters
-   and digits only). Add a hash to let a code in; remove it and everyone using it is signed out.
-   Note: this runs in the visitor's browser on a static site, so it is a front door, not real security. */
+/* Member accounts (Supabase). Used by every page.
+   The key below is meant to be public. What a visitor may read is decided by the database:
+   only an active member, on one of their two registered devices, can load members' data. */
 (function () {
   "use strict";
-  var CODE_HASHES = [
-    "44257b46e46494efb498e6a68c0831e6289d7f81f564c1aee2080afa89ab99cc"
-  ];
-  var KEY = "ir_access";
-  var PAGES = { home: "home/", research: "research/", portfolio: "portfolio/", about: "about/", contact: "contact/" };  // where a sign-in may lead
+  var URL_ = "https://zudjyrrlapsttirjmadr.supabase.co", KEY = "sb_publishable_L-rUpJtHFTzX1brO3HqY-g_ucSFpuE0";
+  var PAGES = { home: "home/", research: "research/", portfolio: "portfolio/", about: "about/", contact: "contact/", admin: "admin/" };
+  var client = window.supabase.createClient(URL_, KEY, { auth: { storageKey: "ir_session", detectSessionInUrl: false } });
 
-  // Compact SHA-256 (works without HTTPS, unlike crypto.subtle).
-  function sha256(ascii) {
-    function rr(v, n) { return (v >>> n) | (v << (32 - n)); }
-    var maxWord = Math.pow(2, 32), result = "", words = [], bitLen = ascii.length * 8;
-    var hash = [], k = [], primeCounter = 0, isComposite = {};
-    for (var c = 2; primeCounter < 64; c++) {
-      if (!isComposite[c]) {
-        for (var m = 0; m < 313; m += c) isComposite[m] = c;
-        hash[primeCounter] = (Math.pow(c, 0.5) * maxWord) | 0;
-        k[primeCounter++] = (Math.pow(c, 1 / 3) * maxWord) | 0;
-      }
-    }
-    hash = hash.slice(0, 8);
-    ascii += "\x80";
-    while (ascii.length % 64 - 56) ascii += "\x00";
-    for (var i = 0; i < ascii.length; i++) words[i >> 2] |= ascii.charCodeAt(i) << ((3 - i) % 4) * 8;
-    words[words.length] = (bitLen / maxWord) | 0;
-    words[words.length] = bitLen;
-    for (var j = 0; j < words.length;) {
-      var w = words.slice(j, j += 16), oldHash = hash;
-      hash = hash.slice(0, 8);
-      for (var t = 0; t < 64; t++) {
-        var w15 = w[t - 15], w2 = w[t - 2], a = hash[0], e = hash[4];
-        var temp1 = hash[7] + (rr(e, 6) ^ rr(e, 11) ^ rr(e, 25)) + ((e & hash[5]) ^ (~e & hash[6])) + k[t] +
-          (w[t] = t < 16 ? w[t] : (w[t - 16] + (rr(w15, 7) ^ rr(w15, 18) ^ (w15 >>> 3)) + w[t - 7] + (rr(w2, 17) ^ rr(w2, 19) ^ (w2 >>> 10))) | 0);
-        var temp2 = (rr(a, 2) ^ rr(a, 13) ^ rr(a, 22)) + ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
-        hash = [(temp1 + temp2) | 0].concat(hash);
-        hash[4] = (hash[4] + temp1) | 0;
-        hash.length = 8;
-      }
-      for (var h = 0; h < 8; h++) hash[h] = (hash[h] + oldHash[h]) | 0;
-    }
-    for (var x = 0; x < 8; x++) for (var y = 3; y + 1; y--) { var b = (hash[x] >> (y * 8)) & 255; result += (b < 16 ? "0" : "") + b.toString(16); }
-    return result;
+  function get(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
+  function set(k, v) { try { if (v == null) window.localStorage.removeItem(k); else window.localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  try { window.localStorage.removeItem("ir_access"); } catch (e) { /* old access codes */ }
+
+  function device() {
+    var id = get("ir_device");
+    if (!id) { id = window.crypto.randomUUID(); set("ir_device", id); }
+    return id;
   }
+  function deviceLabel() {
+    var ua = navigator.userAgent;
+    var b = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\/|CriOS\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "Browser";
+    var o = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : /Mac/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : "";
+    return b + (o ? " on " + o : "");
+  }
+  function remember(s) { set("ir_member", s && s.state === "active" ? JSON.stringify({ admin: !!s.is_admin }) : null); return s; }
 
-  function stores() { var out = []; ["localStorage", "sessionStorage"].forEach(function (n) { try { if (window[n]) out.push(window[n]); } catch (e) { /* blocked */ } }); return out; }
-  function read() { var v = null; stores().forEach(function (s) { try { v = v || s.getItem(KEY); } catch (e) { /* blocked */ } }); return v; }
-  function allowed(hash) { return CODE_HASHES.indexOf(hash) >= 0; }
-
-  window.IRAccess = {
-    signedIn: function () { return allowed(read()); },
-    signIn: function (code) {  // true: signed in, false: wrong code, null: right code but the browser won't remember it
-      var hash = sha256(String(code).toUpperCase().replace(/[^A-Z0-9]/g, ""));
-      if (!allowed(hash)) return false;
-      stores().some(function (s) { try { s.setItem(KEY, hash); return true; } catch (e) { return false; } });
-      return read() === hash ? true : null;
+  var IR = window.IRAccess = {
+    storageWorks: function () { var ok = set("ir_test", "1"); set("ir_test", null); return ok; },
+    page: function (name) { return Object.prototype.hasOwnProperty.call(PAGES, name) ? PAGES[name] : PAGES.home; },
+    // What the last check said, so pages open without a flash. Never used to protect data.
+    hint: function () { try { return get("ir_session") ? JSON.parse(get("ir_member")) : null; } catch (e) { return null; } },
+    // {state: signed_out | pending | paused | device_limit | active, first_name, is_admin}. Rejects if the check couldn't run.
+    check: function () {
+      return client.auth.getSession().then(function (r) {
+        if (!r.data.session) { if (r.error && r.error.name === "AuthRetryableFetchError") throw r.error; return { state: "signed_out" }; }
+        return client.rpc("open_session", { device: device(), device_label: deviceLabel() }).then(function (a) {
+          if (a.error) { if (a.status === 401) return { state: "signed_out" }; throw a.error; }
+          return a.data;
+        });
+      }).then(remember);
     },
-    signOut: function () { stores().forEach(function (s) { try { s.removeItem(KEY); } catch (e) { /* blocked */ } }); },
-    page: function (name) { return PAGES.hasOwnProperty(name) ? PAGES[name] : PAGES.home; },
-    require: function (name) {  // members-only pages start hidden and open only with a valid code
-      if (this.signedIn()) document.documentElement.classList.remove("locked");
-      else window.location.replace("../" + (name === "home" ? "" : "?next=" + name));
+    signIn: function (email, password) { return client.auth.signInWithPassword({ email: email, password: password }).then(function (r) { if (r.error) throw r.error; return IR.check(); }); },
+    signUp: function (details) {
+      return fetch(URL_ + "/functions/v1/signup", { method: "POST", headers: { "Content-Type": "application/json", apikey: KEY }, body: JSON.stringify(details) })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (b) { if (!r.ok) { var e = new Error("signup"); e.code = b.error || "server"; throw e; } return b; }); });
+    },
+    signOut: function () { remember(null); return client.auth.signOut({ scope: "local" }).catch(function () {}).then(function () { set("ir_session", null); }); },
+    document: function (name) { return client.rpc("get_document", { doc: name }).then(function (r) { if (r.error) throw r.error; return r.data; }); },
+    admin: function (action, args) { return client.rpc("admin_" + action, args || {}).then(function (r) { if (r.error) throw r.error; return r.data; }); },
+    // Members-only pages start hidden, and open once the member is confirmed.
+    require: function (name) {
+      var root = document.documentElement, front = "../" + (name === "home" ? "" : "?next=" + name), hint = IR.hint();
+      if (hint && (name !== "admin" || hint.admin)) root.classList.remove("locked");
+      IR.ready = IR.check().then(function (s) {
+        if (s.state !== "active") { window.location.replace(front); return null; }
+        if (name === "admin" && !s.is_admin) { window.location.replace("../home/"); return null; }
+        root.classList.remove("locked"); return s;
+      }, function (e) { if (!hint) window.location.replace(front + (front.indexOf("?") < 0 ? "?" : "&") + "offline=1"); throw e; });
+      IR.ready.catch(function () {});
     }
   };
 })();

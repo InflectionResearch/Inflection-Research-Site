@@ -72,7 +72,7 @@
       <button type="button" role="tab" id="tabJoin" aria-controls="join" aria-selected="true">Subscribe</button>
       <button type="button" role="tab" id="tabCode" aria-controls="signin" aria-selected="false">Sign in</button>
     </div>
-    <p class="why" id="why" hidden>That page is for members. Subscribe to open it, or sign in if you already have a code.</p>
+    <p class="why" id="why" hidden>That page is for members. Subscribe to open it, or sign in if you already have an account.</p>
 
     <form id="join" role="tabpanel" aria-labelledby="tabJoin" novalidate>
       <div class="two">
@@ -80,25 +80,33 @@
         <label>Last name<input name="last" type="text" autocomplete="family-name" maxlength="60" required></label>
       </div>
       <label>Email<input name="email" type="email" autocomplete="email" inputmode="email" maxlength="120" required></label>
-      <button class="btn" type="submit">Request a subscription</button>
+      <label>Password<input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="72" placeholder="At least 8 characters" required></label>
+      <div class="hp" aria-hidden="true"><label>Website<input name="website" type="text" tabindex="-1" autocomplete="off"></label></div>
+      <button class="btn" type="submit">Create account</button>
       <p class="code-msg" id="joinMsg" role="status" aria-live="polite"></p>
-      <p class="small">Online payment is coming soon. For now this opens an email to us with your details, and we'll reply with pricing and access.</p>
+      <p class="small">Online payment is coming soon. Create your account now and we'll email you with pricing and access. We use your details only to run your account.</p>
     </form>
 
     <form id="signin" role="tabpanel" aria-labelledby="tabCode" novalidate hidden>
-      <label for="code">Access code</label>
-      <div class="code-box" id="codeBox">
-        <input id="code" name="code" type="text" placeholder="Enter code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" aria-describedby="codeMsg">
-        <button type="submit" aria-label="Sign in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
-      </div>
-      <p class="code-msg" id="codeMsg" role="status" aria-live="polite"></p>
-      <p class="small">Trouble signing in? Email <a href="mailto:admin@inflection-research.com">admin@inflection-research.com</a></p>
+      <label>Email<input name="email" type="email" autocomplete="username" inputmode="email" maxlength="120" required></label>
+      <label>Password<input name="password" type="password" autocomplete="current-password" maxlength="72" required></label>
+      <button class="btn" type="submit">Sign in</button>
+      <p class="code-msg" id="signMsg" role="status" aria-live="polite"></p>
+      <p class="small">Forgot your password? Email <a href="mailto:admin@inflection-research.com?subject=Password%20help">admin@inflection-research.com</a></p>
     </form>
+
+    <div class="status" id="status" role="status" tabindex="-1" hidden>
+      <h2 id="statusTitle"></h2>
+      <p id="statusText"></p>
+      <a class="btn" href="home/">See the home page</a>
+      <button class="plain" type="button" id="statusOut">Sign out</button>
+    </div>
   </section>
 </main>
 <footer class="gate-footer">
   <p>Inflection Research publishes research for educational and informational purposes only. Nothing on this site is investment advice or a recommendation to buy or sell any security. © <span data-year>2026</span> Inflection Research</p>
 </footer>
+<script src="assets/vendor/supabase-2.121.0.js"></script>
 <script src="assets/js/access.js"></script>
 <script src="assets/js/gate.js"></script>
 <script>document.querySelectorAll("[data-year]").forEach(function(e){e.textContent=new Date().getFullYear();});</script>

@@ -1,2 +1,5 @@
 __pycache__/
 *.pyc
+
+# Private portfolio data lives in Supabase, never in this public repository
+/data/

@@ -14,10 +14,17 @@
     });
   }
 
-  var signin = document.querySelector(".nav-signin");
-  if (signin && window.IRAccess && window.IRAccess.signedIn()) {
+  var signin = document.querySelector(".nav-signin"), member = window.IRAccess && window.IRAccess.hint();
+  if (signin && window.IRAccess && (member || document.documentElement.classList.contains("locked") || window.IRAccess.ready)) {
     signin.textContent = "Sign out";
-    signin.addEventListener("click", function (e) { e.preventDefault(); window.IRAccess.signOut(); window.location.href = signin.getAttribute("href"); });
+    signin.addEventListener("click", function (e) {
+      e.preventDefault(); window.IRAccess.signOut().then(function () { window.location.href = signin.getAttribute("href"); });
+    });
+  }
+  if (signin && member && member.admin) {
+    var link = document.createElement("a"); link.href = signin.getAttribute("href") + "admin/"; link.textContent = "Members";
+    if (/\/admin\/$/.test(window.location.pathname)) link.setAttribute("aria-current", "page");
+    signin.parentNode.insertBefore(link, signin);
   }
 
   document.querySelectorAll("[data-copy]").forEach(function (btn) {

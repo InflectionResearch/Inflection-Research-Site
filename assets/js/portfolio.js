@@ -1,4 +1,4 @@
-/* Portfolio page: renders data/portfolio.json (written on weekday mornings by scripts/ibkr_sync.py). */
+/* Portfolio page: renders the private portfolio data (written on weekday mornings by scripts/ibkr_sync.py). */
 (function () {
   "use strict";
   var $ = function (s) { return document.querySelector(s); };
@@ -183,10 +183,9 @@
     var rz; window.addEventListener("resize", function () { clearTimeout(rz); rz = setTimeout(renderCharts, 80); });
   }
 
-  if (!window.IRAccess || !window.IRAccess.signedIn()) return;
-  fetch("../data/portfolio.json", { cache: "no-cache" })
-    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-    .then(boot)
+  window.IRAccess.ready
+    .then(function (member) { return member ? window.IRAccess.document("portfolio") : null; })
+    .then(function (data) { if (data) boot(data); })
     .catch(function () {
       $("#asOf").textContent = "Portfolio data is temporarily unavailable";
       document.querySelector(".pf-grid").insertAdjacentHTML("afterbegin", '<p class="load-error">The portfolio couldn\'t load right now. Refresh the page in a minute.</p>');
