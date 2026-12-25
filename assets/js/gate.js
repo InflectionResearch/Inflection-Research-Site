@@ -30,7 +30,7 @@
 
   function route(s) {  // open the site, or explain why it can't open yet
     if (s.state === "active") { window.location.replace(target); return; }
-    if (s.state === "pending") { window.location.replace("subscribe/"); return; }
+    if (s.state === "pending" || s.state === "ended") { window.location.replace("subscribe/"); return; }
     var text = STATUS[s.state];
     if (!text) { show(1); return; }
     bar.hidden = true; $("why").hidden = true; tabs.forEach(function (t) { t[1].hidden = true; });

@@ -36,7 +36,7 @@
     </fieldset>
     <button class="btn" type="submit">Continue</button>
     <p class="code-msg" id="planMsg" role="status" aria-live="polite"></p>
-    <p class="small">Card payment isn't switched on yet, so you won't be charged today.</p>
+    <p class="small" id="payNote">Card payment isn't switched on yet, so you won't be charged today.</p>
   </form>
 
   <form id="pass" novalidate hidden>
@@ -48,6 +48,11 @@
     <p class="code-msg" id="passMsg" role="status" aria-live="polite"></p>
     <button class="plain" type="button" data-back>Back to plans</button>
   </form>
+
+  <section id="paid" hidden>
+    <h1 id="paidTitle" role="status">Confirming your payment</h1>
+    <p class="lede" id="paidText">This usually takes a few seconds. The site opens by itself when it's done.</p>
+  </section>
 
   <section id="done" tabindex="-1" hidden>
     <h1 id="doneTitle">You're signed up</h1>

@@ -12,7 +12,7 @@ Static site for [inflection-research.com](https://inflection-research.com), serv
 | `login/` | Forwards to the front door |
 | `assets/js/access.js` | Member accounts: sign-in, access check, private data |
 | `admin/` | Members page (owner only): give or pause access |
-| `supabase/functions/` | Server functions: sign-up, and private storage for the daily sync |
+| `supabase/functions/` | Server functions: sign-up, Stripe payments, and private storage for the daily sync |
 | `scripts/private_store.py` | Moves the private portfolio data between Supabase and the sync |
 | `research/` | Research library (report cards) |
 | `portfolio/` | Members-only portfolio page, rendered from private data in Supabase |

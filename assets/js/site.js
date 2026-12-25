@@ -21,6 +21,11 @@
       e.preventDefault(); window.IRAccess.signOut().then(function () { window.location.href = signin.getAttribute("href"); });
     });
   }
+  var links = document.querySelectorAll(".site-footer ul");
+  if (member && member.billing && links.length) {
+    var item = document.createElement("li"), bill = document.createElement("a"); bill.textContent = "Manage billing";
+    bill.href = "https://billing.stripe.com/p/login/aFa00kfsMgJob6O0Tcf7i00"; item.appendChild(bill); links[links.length - 1].appendChild(item);
+  }
   if (signin && member && member.admin) {
     var link = document.createElement("a"); link.href = signin.getAttribute("href") + "admin/"; link.textContent = "Members";
     if (/\/admin\/$/.test(window.location.pathname)) link.setAttribute("aria-current", "page");

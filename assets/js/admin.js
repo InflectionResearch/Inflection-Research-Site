@@ -16,7 +16,7 @@
       rows.textContent = "";
       list.sort(function (a, b) { return (b.status === "pending") - (a.status === "pending"); }).forEach(function (m) {
         var tr = document.createElement("tr"); rows.appendChild(tr);
-        cell(tr, (m.first_name + " " + m.last_name).trim() || "No name"); cell(tr, m.email); cell(tr, m.plan === "yearly" ? "Yearly" : m.plan === "monthly" ? "Monthly" : "None yet"); cell(tr, day(m.created_at));
+        cell(tr, (m.first_name + " " + m.last_name).trim() || "No name"); cell(tr, m.email); cell(tr, (m.plan === "yearly" ? "Yearly" : m.plan === "monthly" ? "Monthly" : "None yet") + ({ active: ", paid", past_due: ", payment late", canceled: ", cancelled" }[m.stripe_status] || "")); cell(tr, day(m.created_at));
         cell(tr, m.devices.length ? m.devices.map(function (d) { return d.label || "Device"; }).join(", ") : "None yet");
         var st = cell(tr, ""), chip = document.createElement("span"); chip.className = "chip " + m.status; chip.textContent = m.is_admin ? "You (owner)" : m.status === "pending" && !m.password_set ? "Unfinished" : LABEL[m.status]; st.appendChild(chip);
         var act = cell(tr, ""); if (m.is_admin) return;

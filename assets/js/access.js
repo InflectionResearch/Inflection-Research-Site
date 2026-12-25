@@ -22,7 +22,7 @@
     var o = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : /Mac/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : "";
     return b + (o ? " on " + o : "");
   }
-  function remember(s) { set("ir_member", s && s.state === "active" ? JSON.stringify({ admin: !!s.is_admin }) : null); return s; }
+  function remember(s) { set("ir_member", s && s.state === "active" ? JSON.stringify({ admin: !!s.is_admin, billing: !!s.billing }) : null); return s; }
 
   function call(name, body, token) {
     var headers = { "Content-Type": "application/json", apikey: KEY };
@@ -37,7 +37,7 @@
     page: function (name) { return Object.prototype.hasOwnProperty.call(PAGES, name) ? PAGES[name] : PAGES.home; },
     // What the last check said, so pages open without a flash. Never used to protect data.
     hint: function () { try { return get("ir_session") ? JSON.parse(get("ir_member")) : null; } catch (e) { return null; } },
-    // {state: signed_out | pending | paused | device_limit | active, first_name, is_admin; plan and password_set while pending}. Rejects if the check couldn't run.
+    // {state: signed_out | pending | ended | paused | device_limit | active, first_name, is_admin, billing; id, plan and password_set while pending or ended}. Rejects if the check couldn't run.
     check: function () {
       return client.auth.getSession().then(function (r) {
         if (!r.data.session) { if (r.error && r.error.name === "AuthRetryableFetchError") throw r.error; return { state: "signed_out" }; }
