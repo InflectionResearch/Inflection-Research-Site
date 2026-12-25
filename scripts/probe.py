@@ -1,22 +1,16 @@
-import json, sys, urllib.parse, urllib.request
-sys.path.insert(0, "scripts")
-import market
-T = ["UBER","HOOD","AMZN","BE","MSFT","NVDA","CLS","FA","MRVL","SEZL","SOFI","PRL.TO","HPS-A.TO"]
-c = urllib.parse.quote(market.crumb())
-raw = lambda x: x.get("raw") if isinstance(x, dict) else x
-for t in T:
-    q = urllib.parse.quote(t)
+import re, sys, urllib.request, urllib.robotparser, html
+UA="InflectionResearchSync/2.0 (+https://inflection-research.com)"
+def get(u):
+    r=urllib.request.urlopen(urllib.request.Request(u,headers={"User-Agent":UA,"Accept":"text/html,application/json"}),timeout=15); return r.read().decode("utf-8","replace")
+S={"finviz":("https://finviz.com/robots.txt",["https://finviz.com/quote.ashx?t=NVDA","https://finviz.com/quote.ashx?t=SEZL"]),
+"stockanalysis":("https://stockanalysis.com/robots.txt",["https://stockanalysis.com/stocks/nvda/statistics/","https://stockanalysis.com/stocks/sezl/statistics/","https://stockanalysis.com/quote/tsx/PRL/statistics/","https://stockanalysis.com/quote/tsx/HPS.A/statistics/"]),
+"zacks":("https://www.zacks.com/robots.txt",["https://www.zacks.com/stock/quote/NVDA"])}
+for n,(rb,us) in S.items():
     try:
-        r = market._json(f"/v10/finance/quoteSummary/{q}?modules=earningsTrend,defaultKeyStatistics,financialData&crumb={c}")["quoteSummary"]["result"][0]
-        tr = {x["period"]: (raw(x.get("growth")), raw(x["earningsEstimate"].get("avg")), raw(x["earningsEstimate"].get("numberOfAnalysts")), x.get("endDate")) for x in r["earningsTrend"]["trend"]}
-        print(t, "TREND", tr, "| peg", raw(r["defaultKeyStatistics"].get("pegRatio")), "fwdPE", raw(r["defaultKeyStatistics"].get("forwardPE")), "fwdEPS", raw(r["defaultKeyStatistics"].get("forwardEps")))
-    except Exception as e: print(t, "TREND fail", repr(e)[:120])
-    try:
-        ts = market._json(f"/ws/fundamentals-timeseries/v1/finance/timeseries/{q}?symbol={q}&type=trailingPegRatio,quarterlyPegRatio,trailingForwardPeRatio&period1=1735689600&period2=1798761600&crumb={c}")
-        print(t, "TS", [(k, [(p["asOfDate"], raw(p["reportedValue"])) for p in v if p][-2:]) for s in ts["timeseries"]["result"] for k, v in s.items() if isinstance(v, list) and k.lower().endswith("ratio")])
-    except Exception as e: print(t, "TS fail", repr(e)[:120])
-    if "." not in t:
+        t=get(rb); rp=urllib.robotparser.RobotFileParser(); rp.parse(t.splitlines()); print("P",n,"robots:",[rp.can_fetch(UA,u) for u in us])
+    except Exception as e: print("P",n,"robots fail",repr(e)[:100])
+    for u in us:
         try:
-            req = urllib.request.Request(f"https://api.nasdaq.com/api/analyst/{t}/peg-ratio", headers={"User-Agent": market.UA, "Accept": "application/json"})
-            print(t, "NASDAQ", json.dumps(json.loads(urllib.request.urlopen(req, timeout=15).read())["data"])[:700])
-        except Exception as e: print(t, "NASDAQ fail", repr(e)[:120])
+            t=html.unescape(re.sub(r"\s+"," ",re.sub(r"<[^>]+>"," ",re.sub(r"<script.*?</script>"," ",get(u),flags=re.S))))
+            print("P",u,len(t),[t[max(0,m.start()-10):m.end()+60] for m in re.finditer(r"EPS next 5Y|Growth Forecast \(\dY\)|PEG Ratio|PEG|Exp EPS Growth",t)][:6])
+        except Exception as e: print("P",u,"fail",repr(e)[:100])
