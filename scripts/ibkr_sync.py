@@ -143,7 +143,7 @@ def fetch_statement(token, query_id):
     ref = root.findtext("ReferenceCode")
     base = (root.findtext("Url") or f"{FLEX_BASE}/GetStatement").strip()
     log("IBKR accepted the request; waiting for the statement…")
-    for attempt in range(12):
+    for attempt in range(30):
         time.sleep(5 if attempt == 0 else 10)
         q2 = urllib.parse.urlencode({"t": token, "q": ref, "v": "3"})
         try:
@@ -158,7 +158,7 @@ def fetch_statement(token, query_id):
         if doc.tag == "FlexQueryResponse":
             return doc
         code = (doc.findtext("ErrorCode") or "").strip()
-        if code in ("1019", "1021"):  # still generating / try again shortly
+        if code in ("1001", "1004", "1005", "1006", "1007", "1008", "1009", "1019", "1021"):  # still generating / try again shortly
             continue
         fail(FLEX_ERRORS.get(code, f"IBKR couldn't produce the statement (code {code or 'unknown'}): {doc.findtext('ErrorMessage') or ''}"))
     fail("IBKR took too long to produce the statement. The next run will try again.")
@@ -166,16 +166,47 @@ def fetch_statement(token, query_id):
 
 # ----------------------------------------------------------------- parsing
 def single_statement(doc, expected_account):
+    """Combine the response into one statement for one account.
+
+    With "Breakout by Day" on, IBKR can send one FlexStatement per day, so the
+    daily NAV rows and trades are gathered from all of them, and the open
+    positions are taken from the latest day only.
+    """
     stmts = doc.findall(".//FlexStatement")
     if not stmts:
         fail("The statement is empty. Check that the query has sections selected.")
-    if len(stmts) > 1:
-        fail(f"The query returned {len(stmts)} accounts. Edit the Flex Query so only the RRSP account is selected.")
-    st = stmts[0]
-    acct = st.get("accountId", "")
-    if expected_account and acct and acct.strip().upper() != expected_account.strip().upper():
+    accounts = {el.get("accountId", "").strip().upper()
+                for s in stmts for el in [s, *s.iter("ChangeInNAV"), *s.iter("OpenPosition"), *s.iter("Trade")]}
+    accounts -= {"", "-"}
+    if len(accounts) > 1:
+        fail(f"The query returned {len(accounts)} accounts. Edit the Flex Query so only the RRSP account is selected.")
+    if expected_account and accounts and accounts != {expected_account.strip().upper()}:
         fail("The statement is for a different account than IBKR_ACCOUNT_ID. Select only the RRSP in the Flex Query.")
-    return st
+
+    def end(s):
+        return parse_date(s.get("toDate")) or dt.date.min
+
+    stmts = sorted(stmts, key=end)
+    out = ET.Element("FlexStatement", {"currency": stmts[-1].get("currency", "")})
+    seen = set()
+    for s in stmts:
+        for el in s.iter("ChangeInNAV"):
+            for k in ("fromDate", "toDate"):
+                if not el.get(k) and s.get(k):
+                    el.set(k, s.get(k))
+            out.append(el)
+        for el in s.iter("Trade"):
+            tid = el.get("tradeID") or el.get("ibExecID") or el.get("transactionID")
+            if tid:
+                key = (tid, el.get("levelOfDetail"))
+                if key in seen:
+                    continue
+                seen.add(key)
+            out.append(el)
+    pos = [el for s in stmts if end(s) == end(stmts[-1]) for el in s.iter("OpenPosition")]
+    latest = max((parse_date(el.get("reportDate")) or dt.date.min for el in pos), default=None)
+    out.extend(el for el in pos if (parse_date(el.get("reportDate")) or dt.date.min) == latest)
+    return out
 
 
 def daily_returns(st):
