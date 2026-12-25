@@ -1,0 +1,62 @@
+# Updates the portfolio from Interactive Brokers each weekday morning and publishes the site.
+# Also publishes the site whenever main changes, and can be run by hand from the Actions tab.
+name: Sync portfolio and deploy site
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "15 13 * * 2-6"   # 13:15 UTC Tue–Sat = 5:15 am Pacific, after IBKR posts the previous day
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sync portfolio from IBKR
+        if: github.event_name != 'push'
+        env:
+          IBKR_FLEX_TOKEN: ${{ secrets.IBKR_FLEX_TOKEN }}
+          IBKR_FLEX_QUERY_ID: ${{ secrets.IBKR_FLEX_QUERY_ID }}
+          IBKR_ACCOUNT_ID: ${{ secrets.IBKR_ACCOUNT_ID }}
+        run: python3 scripts/ibkr_sync.py
+
+      - name: Save updated data
+        if: github.event_name != 'push'
+        run: |
+          git config user.name "Inflection Research bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/portfolio.json
+          if git diff --cached --quiet; then
+            echo "No portfolio changes."
+          else
+            git commit -m "Update portfolio from IBKR"
+            git push
+          fi
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

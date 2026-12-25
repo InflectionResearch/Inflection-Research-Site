@@ -1,0 +1,8 @@
+{
+ "benchmark": { "name": "S&P 500", "yahoo": "^GSPC", "stooq": "^spx" },
+ "excludeSymbols": [],
+ "sectors": {},
+ "names": {},
+ "inception": null,
+ "maxTrades": 50
+}
