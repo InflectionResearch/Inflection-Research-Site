@@ -10,10 +10,9 @@ Runs in GitHub Actions (standard library only). It:
 Privacy: the output never contains the account number, share counts, cash
 balances, deposits or any dollar values. Prices per share are included.
 Exact weights plus public prices would let someone work back to whole share
-counts and so the account size. To prevent that, each holding's weight is
-shifted by a small private factor (up to 2% of itself, derived from the token),
-weights and returns are rounded to whole percentages, and the performance
-index to 0.1.
+counts and so the account size. To prevent that, weights are shifted by a small
+private factor (up to 2% of themselves, derived from the token), and commission
+is taken out of average prices and realized returns.
 
 Environment variables (GitHub Actions secrets):
   IBKR_FLEX_TOKEN     Flex Web Service token (read-only reporting token)
@@ -36,10 +35,13 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 
+import market
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_PATH = os.path.join(ROOT, "data", "portfolio.json")
 CONFIG_PATH = os.path.join(ROOT, "scripts", "sync_config.json")
 NOTES_PATH = os.path.join(ROOT, "data", "trade-notes.json")
+INFO_PATH = os.path.join(ROOT, "data", "security-info.json")
 FLEX_BASE = "https://ndcdyn.interactivebrokers.com/AccountManagement/FlexWebService"
 UA = "InflectionResearchSync/1.0 (+https://inflection-research.com)"
 
@@ -228,70 +230,67 @@ def describe(doc):
 
 
 def daily_returns(st):
-    """[(date, ending_nav, daily_return)] from Change in NAV broken out by day."""
+    """[(date, ending_nav, daily_return)] using IBKR's own daily time-weighted return."""
     rows = []
     for el in st.iter("ChangeInNAV"):
         a = el.attrib
         d_from, d_to = parse_date(a.get("fromDate")), parse_date(a.get("toDate") or a.get("reportDate"))
-        if d_to is None:
-            continue
-        rows.append((d_from, d_to, a))
+        if d_to is not None:
+            rows.append((d_from, d_to, a))
     if not rows:
         fail("No 'Change in NAV' data found. Add the Change in NAV section to the Flex Query and set 'Breakout by Day' to Yes.")
     daily = [r for r in rows if r[0] is None or r[0] == r[1]]
     if len(daily) < 2:
         fail("'Change in NAV' isn't broken out by day. In the Flex Query's Delivery Configuration, set 'Breakout by Day' to Yes.")
-    out, seen = [], set()
+    out, seen, check, used = [], set(), 1.0, 0
     for _, d, a in sorted(daily, key=lambda r: r[1]):
         if d in seen:
             continue
         seen.add(d)
-        start, end = num(a.get("startingValue")), num(a.get("endingValue"))
+        start, end = num(a.get("startingValue"), 0.0), num(a.get("endingValue"))
         flow = sum(num(a.get(f), 0.0) for f in FLOW_FIELDS)
-        r = None
-        if start is not None and end is not None:
-            denom = start + 0.5 * flow  # Modified Dietz, cash moves mid-day
-            if denom > 1e-9 and start > 1e-9:
-                r = (end - start - flow) / denom
-        if r is None and num(a.get("twr")) is not None and (start or 0) > 0:
-            r = num(a.get("twr")) / 100.0
+        est = None
+        if end is not None and start > 1e-9 and start + 0.5 * flow > 1e-9:
+            est = (end - start - flow) / (start + 0.5 * flow)
+            check *= 1 + est
+        twr = num(a.get("twr"))
+        if twr is not None and (start > 0 or (end or 0) > 0):
+            r, used = twr / 100.0, used + 1
+        else:
+            r = est
         out.append((d, end, r))
+    log(f"  daily returns: {used} of {len(out)} days from IBKR; estimate from balances gives {100 * (check - 1):.2f}%")
     return out
 
 
 def positions(st, config):
+    """{(symbol, currency): position}. The same ticker can trade in two currencies."""
     exclude = {s.upper() for s in config.get("excludeSymbols", [])}
     held = {}
     rows = [el.attrib for el in st.iter("OpenPosition")]
     summary = [a for a in rows if a.get("levelOfDetail", "SUMMARY").upper() in ("SUMMARY", "")]
     for a in summary or rows:  # fall back to individual lots
         sym = (a.get("symbol") or "").strip()
-        if not sym:
-            continue
         qty = num(a.get("position"), num(a.get("quantity"), 0.0))
-        if not qty:
+        if not sym or not qty:
             continue
-        p = held.setdefault(sym, {"symbol": sym, "qty": 0.0, "value_base": 0.0, "pct": 0.0})
-        fx = num(a.get("fxRateToBase"), 1.0)
-        p.update({
-            "desc": a.get("description", ""), "currency": a.get("currency", ""), "asset": a.get("assetCategory", ""),
-            "mark": num(a.get("markPrice")),
-        })
+        p = held.setdefault((sym, a.get("currency", "")), {"qty": 0.0, "value_base": 0.0, "pct": 0.0, "cost_sum": 0.0, "cost_qty": 0.0})
+        p.update({"desc": a.get("description", ""), "exchange": a.get("listingExchange", ""), "isin": a.get("isin", ""),
+                  "mark": num(a.get("markPrice")), "excluded": sym.upper() in exclude})
         cost = num(a.get("costBasisPrice"))
         if cost:
-            p["cost_sum"] = p.get("cost_sum", 0.0) + cost * qty
-            p["cost_qty"] = p.get("cost_qty", 0.0) + qty
-        p["cost"] = p["cost_sum"] / p["cost_qty"] if p.get("cost_qty") else None
+            p["cost_sum"] += cost * qty
+            p["cost_qty"] += qty
+        p["cost"] = p["cost_sum"] / p["cost_qty"] if p["cost_qty"] else None
         p["qty"] += qty
-        p["value_base"] += (num(a.get("positionValue"), 0.0) or 0.0) * fx
+        p["value_base"] += (num(a.get("positionValue"), 0.0) or 0.0) * num(a.get("fxRateToBase"), 1.0)
         p["pct"] += num(a.get("percentOfNAV"), 0.0) or 0.0
-        p["excluded"] = sym.upper() in exclude
     return held
 
 
 def trades(st):
-    rows = []
-    found = {}
+    """(one row per day, holding and side; {holding: commission per share still inside its average cost})."""
+    rows, found = [], {}
     for tag in ("Trade", "Order", "SymbolSummary"):
         for el in st.iter(tag):
             lvl = el.get("levelOfDetail", "").upper() or {"Trade": "EXECUTION", "Order": "ORDER"}.get(tag, "SYMBOL_SUMMARY")
@@ -304,57 +303,41 @@ def trades(st):
         side = (a.get("buySell") or ("BUY" if qty > 0 else "SELL")).upper().replace("(CA.)", "").strip()
         if not d or not qty or price is None or side not in ("BUY", "SELL"):
             continue
-        rows.append({"date": d, "symbol": a.get("symbol", "").strip(), "side": side, "qty": abs(qty), "price": price,
-                     "fx": num(a.get("fxRateToBase"), 1.0), "pnl": num(a.get("fifoPnlRealized"), 0.0) or 0.0,
-                     "currency": a.get("currency", "")})
-    # one row per day, symbol and side
+        rows.append({"date": d, "time": a.get("dateTime", ""), "key": (a.get("symbol", "").strip(), a.get("currency", "")),
+                     "side": side, "qty": abs(qty), "price": price, "fx": num(a.get("fxRateToBase"), 1.0),
+                     "pnl": num(a.get("fifoPnlRealized"), 0.0) or 0.0, "comm": abs(num(a.get("ibCommission"), 0.0) or 0.0)})
+    rows.sort(key=lambda t: (t["date"], t["time"]))
+
+    # IBKR folds commission into cost and profit. Follow it lot by lot so it can be taken back out:
+    # average cost minus the public trade price would otherwise reveal the number of shares.
+    lots = {}
+    for t in rows:
+        book = lots.setdefault(t["key"], [])
+        if t["side"] == "BUY":
+            book.append([t["qty"], t["comm"] / t["qty"]])
+            continue
+        left, paid = t["qty"], 0.0
+        while left > 1e-9 and book:
+            take = min(left, book[0][0])
+            paid += take * book[0][1]
+            left -= take
+            book[0][0] -= take
+            if book[0][0] <= 1e-9:
+                book.pop(0)
+        t["buy_comm"] = paid
+
     grouped = {}
     for t in rows:
-        k = (t["date"], t["symbol"], t["side"])
-        g = grouped.setdefault(k, {**t, "qty": 0.0, "notional": 0.0, "pnl": 0.0})
+        g = grouped.setdefault((t["date"], t["key"], t["side"]), {**t, "qty": 0.0, "notional": 0.0, "pnl": 0.0, "comm": 0.0, "buy_comm": 0.0})
         g["qty"] += t["qty"]
         g["notional"] += t["qty"] * t["price"]
-        g["pnl"] += t["pnl"]
-    out = []
-    for g in grouped.values():
+        for f in ("pnl", "comm", "buy_comm"):
+            g[f] += t.get(f, 0.0)
+    out = list(grouped.values())
+    for g in out:
         g["price"] = g["notional"] / g["qty"]
-        out.append(g)
     out.sort(key=lambda t: (t["date"], 0 if t["side"] == "SELL" else 1))
-    return out
-
-
-# ----------------------------------------------------------------- benchmark
-def fetch_benchmark(cfg, start):
-    """{date: close} for the benchmark, or {} if unavailable."""
-    p1 = int(dt.datetime.combine(start - dt.timedelta(days=10), dt.time()).timestamp())
-    p2 = int(time.time()) + 86400
-    ysym = urllib.parse.quote(cfg.get("yahoo", "^GSPC"))
-    for host in ("query1", "query2"):
-        try:
-            data = json.loads(http_get(f"https://{host}.finance.yahoo.com/v8/finance/chart/{ysym}?period1={p1}&period2={p2}&interval=1d", 30))
-            res = data["chart"]["result"][0]
-            closes = res["indicators"]["quote"][0]["close"]
-            out = {}
-            for ts, c in zip(res["timestamp"], closes):
-                if c is not None:
-                    out[dt.datetime.fromtimestamp(ts, dt.timezone.utc).date()] = float(c)
-            if out:
-                return out
-        except Exception as e:  # noqa: BLE001 - any failure falls through to the next source
-            log(f"  benchmark source {host} unavailable ({type(e).__name__})")
-    if cfg.get("stooq"):
-        try:
-            text = http_get(f"https://stooq.com/q/d/l/?s={urllib.parse.quote(cfg['stooq'])}&i=d", 30).decode()
-            out = {}
-            for line in text.splitlines()[1:]:
-                parts = line.split(",")
-                if len(parts) >= 5 and parse_date(parts[0]) and num(parts[4]):
-                    out[parse_date(parts[0])] = num(parts[4])
-            if out:
-                return out
-        except Exception as e:  # noqa: BLE001
-            log(f"  benchmark source stooq unavailable ({type(e).__name__})")
-    return {}
+    return out, {k: (sum(q * c for q, c in b), sum(q for q, _ in b)) for k, b in lots.items() if b}
 
 
 def align(series, dates):
@@ -370,117 +353,196 @@ def align(series, dates):
 
 
 # ----------------------------------------------------------------- build
-def build(doc, config, previous, notes, expected_account, mask_key):
+def portfolio_levels(rets, previous):
+    """Growth of 100, starting the day before the account's first return."""
+    start = next((i for i, (_, end, _) in enumerate(rets) if end and end > 0), None)
+    if start is None:
+        fail("The account has no value in this report.")
+    dates = [rets[start][0] - dt.timedelta(days=1)]
+    levels = [100.0]
+    for d, _, r in rets[start:]:
+        dates.append(d)
+        levels.append(levels[-1] * (1 + (r or 0.0)))
+    hist = (previous or {}).get("history") or {}
+    if previous and previous.get("version") == 2 and hist.get("dates"):  # keep days older than IBKR's one-year window
+        old = {parse_date(d): v for d, v in zip(hist["dates"], hist["portfolio"]) if v is not None}
+        joint = dates[1]
+        if joint in old and min(old) < dates[0]:
+            k = old[joint] / levels[1]
+            levels = [v * k for v in levels]
+            older = sorted(d for d in old if d < joint)
+            dates, levels = older + dates[1:], [old[d] for d in older] + levels[1:]
+    return dates, [round(v, 2) for v in levels]
+
+
+def index_history(config, previous, first):
+    """{key: {name, series}} for each comparison index."""
+    out = {}
+    hist = (previous or {}).get("history") or {}
+    for ix in config.get("indexes", []):
+        series = {}
+        try:
+            series = market.chart(ix["yahoo"], start=first)[0]
+        except Exception as e:  # noqa: BLE001
+            log(f"  index {ix['name']} unavailable ({type(e).__name__}); keeping the previous values")
+        if not series and hist.get("indexes", {}).get(ix["key"]):
+            series = {parse_date(d): v for d, v in zip(hist["dates"], hist["indexes"][ix["key"]]) if v is not None}
+        if series:
+            out[ix["key"]] = {"name": ix["name"], "series": series}
+    return out
+
+
+def period_returns(series, first, as_of):
+    """Year to date, since inception and each finished calendar year, in percent."""
+    def change(a, b):
+        x, y = align(series, [a, b])
+        return round((y / x - 1) * 100, 2) if x and y else None
+
+    year = as_of.year
+    out = {"ytd": change(max(dt.date(year - 1, 12, 31), min(series)), as_of), "since": change(max(first, min(series)), as_of), "years": {}}
+    for y in range(first.year, year):
+        out["years"][str(y)] = change(max(dt.date(y - 1, 12, 31), min(series)), dt.date(y, 12, 31))
+    return out
+
+
+def enrich(held, config, cache, as_of):
+    """Sector, beta and a few public figures for each holding."""
+    info = {}
+    try:
+        spx = market.weekly_returns("^GSPC", as_of)
+    except Exception as e:  # noqa: BLE001
+        log(f"  beta unavailable ({type(e).__name__})")
+        spx = {}
+    for (sym, cur), p in held.items():
+        key, x = f"{sym}:{cur}", {}
+        known = cache.get(key) or {}
+        if not known.get("sector") or not known.get("underlying"):
+            try:
+                known = {k: v for k, v in market.identify(sym, cur, p["exchange"], p["desc"], p["isin"]).items() if v}
+                cache[key] = known
+                log(f"  {key}: looked up as {known.get('yahoo')} / {known.get('underlying')}, sector {known.get('sector')}")
+            except Exception as e:  # noqa: BLE001
+                log(f"  {key}: lookup failed ({type(e).__name__})")
+        x["sector"] = config.get("sectors", {}).get(sym) or known.get("sector") or "Other"
+        under = known.get("underlying")
+        if spx and under:
+            try:
+                b = market.beta(market.weekly_returns(under, as_of), spx)
+                x["beta"] = round(b, 2) if b is not None else None
+            except Exception as e:  # noqa: BLE001
+                log(f"  {key}: beta failed ({type(e).__name__})")
+        try:
+            closes, highs, _ = market.chart(known.get("yahoo") or sym, span="1y")
+            last, high = closes[max(closes)], max(highs.values())
+            if p["mark"] and abs(last / p["mark"] - 1) < 0.1:  # make sure it's the same listing
+                x["fromHighPct"] = round((p["mark"] / max(high, p["mark"]) - 1) * 100, 2)
+            else:
+                log(f"  {key}: price check failed, leaving 52-week figures blank")
+        except Exception as e:  # noqa: BLE001
+            log(f"  {key}: 52-week range failed ({type(e).__name__})")
+        x["underlying"] = under
+        info[(sym, cur)] = x
+    try:
+        q = market.quotes(sorted({x["underlying"] for x in info.values() if x.get("underlying")}))
+        for x in info.values():
+            r = q.get(x.get("underlying")) or {}
+            if r.get("forwardPE") and r["forwardPE"] > 0:
+                x["forwardPE"] = round(r["forwardPE"], 1)
+            if r.get("marketCap"):
+                x["marketCap"], x["marketCapCurrency"] = r["marketCap"], r.get("currency")
+    except Exception as e:  # noqa: BLE001
+        log(f"  P/E and market cap unavailable ({type(e).__name__})")
+    return info
+
+
+def build(doc, config, previous, notes, expected_account, mask_key, cache=None):
+    cache = {} if cache is None else cache
     st = single_statement(doc, expected_account)
     rets = daily_returns(st)
+    navs = {d: end for d, end, _ in rets if end is not None}
+    p_dates, p_levels = portfolio_levels(rets, previous)
+    as_of, first = p_dates[-1], p_dates[0]
+    p_series = dict(zip(p_dates, p_levels))
 
-    # index levels, starting when the account first has money in it
-    dates, levels, navs = [], [], {}
-    level = None
-    for d, end, r in rets:
-        if end is not None:
-            navs[d] = end
-        if level is None:
-            if end and end > 0:
-                level = 100.0
-                dates.append(d)
-                levels.append(level)
-            continue
-        if r is not None:
-            level *= (1 + r)
-        dates.append(d)
-        levels.append(round(level, 1))
-    if len(dates) < 2:
-        fail("Not enough history yet to draw a chart (need at least two days with money in the account).")
-    as_of = dates[-1]
+    # comparison indexes, from the last close before the first calendar year
+    year_start = dt.date(first.year - 1, 12, 31)
+    indexes = index_history(config, previous, year_start - dt.timedelta(days=10))
+    trading = sorted({d for ix in indexes.values() for d in ix["series"]})
+    base = max((d for d in trading if d <= year_start), default=first)
+    dates = sorted({d for d in trading if base <= d < first} | set(p_dates))
+    hist_ix = {k: [round(v, 2) if v else None for v in align(ix["series"], dates)] for k, ix in indexes.items()}
 
-    # keep history older than this statement's window from the previous run
-    prev_hist = (previous or {}).get("history") or {}
-    if previous and not previous.get("sample") and prev_hist.get("dates"):
-        pd_ = [parse_date(x) for x in prev_hist["dates"]]
-        pmap = dict(zip(pd_, prev_hist.get("portfolio") or []))
-        if dates[0] in pmap and pd_[0] < dates[0]:
-            k = pmap[dates[0]] / levels[0]
-            older = [(d, v) for d, v in zip(pd_, prev_hist["portfolio"]) if d < dates[0]]
-            levels = [v for _, v in older] + [round(v * k, 1) for v in levels]
-            dates = [d for d, _ in older] + dates
-
-    # benchmark
-    bcfg = config.get("benchmark", {})
-    bench_series = fetch_benchmark(bcfg, dates[0]) if bcfg else {}
-    bench = None
-    if bench_series:
-        al = align(bench_series, dates)
-        first = next((v for v in al if v), None)
-        if first:
-            bench = [round(100 * (v if v else first) / first, 4) for v in al]
-    elif prev_hist.get("benchmark") and len(prev_hist.get("dates", [])) == len(dates):
-        bench = prev_hist["benchmark"]
-        log("  kept the previous benchmark series")
-
-    # holdings
     held = positions(st, config)
     if not held and any(abs(r or 0) > 0.001 for _, _, r in rets[-5:]):
         fail("The account is moving with the market but the report has no holdings, so nothing was published. "
              "Edit the Flex Query and add the Open Positions section with Summary and all fields ticked.")
+    all_trades, open_comm = trades(st)
+    info = enrich(held, config, cache, as_of)
     nav_end = navs.get(as_of) or sum(p["value_base"] for p in held.values()) or 1.0
-    prev_prices, prev_days = {}, {}
-    if previous and not previous.get("sample") and previous.get("asOf") == as_of.isoformat():
-        prev_days = {h["ticker"]: h.get("dayChangePct") for h in previous.get("holdings", [])}  # re-run, same day
-    if previous and not previous.get("sample") and previous.get("asOf") and parse_date(previous["asOf"]) and parse_date(previous["asOf"]) < as_of:
-        prev_prices = {h["ticker"]: h.get("price") for h in previous.get("holdings", [])}
-    sectors, names = config.get("sectors", {}), config.get("names", {})
-    all_trades = trades(st)
+
+    prev_as_of = parse_date((previous or {}).get("asOf"))
+    prev_avg = {(h["ticker"], h.get("currency", "")): h.get("avgPrice") for h in (previous or {}).get("holdings", [])}
     first_buy = {}
     for t in all_trades:
         if t["side"] == "BUY":
-            first_buy.setdefault(t["symbol"], t["date"])
-    holdings, other_w, invested_w = [], 0.0, 0.0
-    for sym, p in held.items():
-        w = p["pct"] if p["pct"] else 100 * p["value_base"] / nav_end
-        invested_w += w
-        w *= mask(sym, mask_key)
-        if p.get("excluded"):
+            first_buy.setdefault(t["key"], t["date"])
+    true_w = {k: (p["pct"] or 100 * p["value_base"] / nav_end) for k, p in held.items()}
+    blurred = {k: w * mask(":".join(k), mask_key) for k, w in true_w.items()}
+    scale = sum(true_w.values()) / sum(blurred.values()) if blurred else 1.0
+    names = config.get("names", {})
+    holdings, other_w = [], 0.0
+    for k, p in held.items():
+        w = blurred[k] * scale
+        if p["excluded"]:
             other_w += w
             continue
-        h = {
-            "ticker": sym, "name": names.get(sym) or nice_name(p.get("desc"), sym),
-            "sector": sectors.get(sym, "Unclassified"), "currency": p.get("currency") or "",
-            "price": round(p["mark"], 4) if p.get("mark") is not None else None,
-            "weight": round(w),
-            "returnPct": round((p["mark"] / p["cost"] - 1) * 100) if p.get("mark") and p.get("cost") else None,
-            "dayChangePct": prev_days.get(sym),
-        }
-        pp = prev_prices.get(sym)
-        if pp and h["price"]:
-            h["dayChangePct"] = round((h["price"] / pp - 1) * 100, 2)
-        fb = first_buy.get(sym)
+        avg = None
+        if p["cost"]:
+            comm, _ = open_comm.get(k, (0.0, 0.0))
+            avg = round(p["cost"] - comm / abs(p["qty"]), 2)
+            old = prev_avg.get(k)
+            traded = any(t["key"] == k and prev_as_of and t["date"] > prev_as_of for t in all_trades)
+            if old and not traded and abs(avg / old - 1) < 0.02:
+                avg = old  # unchanged position: stays put even after its trades leave IBKR's one-year window
+        price, x = round(p["mark"], 2) if p["mark"] is not None else None, info.get(k, {})
+        h = {"ticker": k[0], "name": names.get(k[0]) or nice_name(p["desc"], k[0]), "sector": x.get("sector", "Other"), "currency": k[1],
+             "price": price, "weight": round(w, 2), "avgPrice": avg,
+             "returnPct": round((price / avg - 1) * 100, 2) if price and avg else None}
+        for f in ("beta", "fromHighPct", "forwardPE", "marketCap", "marketCapCurrency"):
+            h[f] = x.get(f)
+        fb = first_buy.get(k)
         if fb and (as_of - fb).days <= 30:
             h["isNew"] = True
         holdings.append(h)
     holdings.sort(key=lambda h: -h["weight"])
-    cash_w = max(0.0, 100.0 - invested_w)
+    invested = sum(true_w.values())
+    with_beta = [(h["weight"], h["beta"]) for h in holdings if h["beta"] is not None]
+    pf_beta = round(sum(w * b for w, b in with_beta) / 100, 2) if sum(w for w, _ in with_beta) > 0.9 * invested else None
 
     # trade log with weights before and after, walking back from today's positions
-    pos = {s: p["qty"] for s, p in held.items()}
-    log_rows = []
-    for t in sorted(all_trades, key=lambda t: t["date"], reverse=True):
-        after = pos.get(t["symbol"], 0.0)
-        signed = t["qty"] if t["side"] == "BUY" else -t["qty"]
-        before = after - signed
-        pos[t["symbol"]] = before
+    pos, log_rows = {k: p["qty"] for k, p in held.items()}, []
+    for t in reversed(all_trades):
+        k = t["key"]
+        after = pos.get(k, 0.0)
+        before = after - (t["qty"] if t["side"] == "BUY" else -t["qty"])
+        pos[k] = before
         nav_d = navs.get(t["date"]) or next((navs[d] for d in sorted(navs) if d >= t["date"]), None)
-        to_w = (lambda q: round(max(0.0, q) * t["price"] * t["fx"] / nav_d * 100 * mask(t["symbol"], mask_key))) if nav_d else (lambda q: None)
-        if t["side"] == "BUY":
-            action = "Buy" if before <= 1e-9 else "Add"
-        else:
-            action = "Sell" if after <= 1e-9 else "Trim"
-        row = {"date": t["date"].isoformat(), "action": action, "ticker": t["symbol"], "price": round(t["price"], 4),
-               "currency": t["currency"], "weightBefore": to_w(before), "weightAfter": to_w(after)}
+        tag = f"{k[0]}:{k[1]}:{t['date']}:{t['side']}"
+        wb = wa = None
+        if nav_d:
+            unit = t["price"] * t["fx"] / nav_d * 100
+            lo, hi = max(0.0, min(before, after)), max(0.0, max(before, after))
+            # blur the starting size and the change separately, so their ratio doesn't give away share counts
+            small = lo * unit * mask(tag, mask_key)
+            large = small + (hi - lo) * unit * (1 + 2.5 * (mask(tag + ":change", mask_key) - 1))
+            wb, wa = (small, large) if t["side"] == "BUY" else (large, small)
+        action = ("Buy" if before <= 1e-9 else "Add") if t["side"] == "BUY" else ("Sell" if after <= 1e-9 else "Trim")
+        row = {"date": t["date"].isoformat(), "action": action, "ticker": k[0], "price": round(t["price"], 2), "currency": k[1],
+               "weightBefore": round(wb, 2) if wb is not None else None, "weightAfter": round(wa, 2) if wa is not None else None}
         if t["side"] == "SELL" and t["pnl"]:
-            proceeds = t["qty"] * t["price"]
-            if proceeds - t["pnl"] > 0:
-                row["realizedReturnPct"] = round(t["pnl"] / (proceeds - t["pnl"]) * 100)
+            cost = t["notional"] - t["comm"] - t["pnl"] - t["buy_comm"]
+            if cost > 0:
+                row["realizedReturnPct"] = round((t["notional"] / cost - 1) * 100, 2)
         note = notes.get(f"{row['date']}:{row['ticker']}")
         if note:
             row["note"] = note
@@ -488,28 +550,16 @@ def build(doc, config, previous, notes, expected_account, mask_key):
         if len(log_rows) >= int(config.get("maxTrades", 50)):
             break
 
-    inception = config.get("inception")
-    if not inception and previous and not previous.get("sample"):
-        inception = previous.get("inception")
-    inception = inception or dates[0].isoformat()
-
+    pf = period_returns(p_series, first, as_of)
+    log(f"  portfolio: YTD {pf['ytd']}%, since {first}: {pf['since']}%")
     return {
-        "sample": False,
+        "version": 2, "sample": False,
         "syncedAt": dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat(),
-        "asOf": as_of.isoformat(),
-        "inception": inception,
-        "baseCurrency": st.get("currency") or next((el.get("currency") for el in st.iter("ChangeInNAV") if el.get("currency")), ""),
-        "showDollarAmounts": False,
-        "cashWeight": round(cash_w),
-        "otherWeight": round(other_w),
-        "holdings": holdings,
-        "trades": log_rows,
-        "history": {
-            "benchmarkName": bcfg.get("name", "Benchmark") if bench else None,
-            "dates": [d.isoformat() for d in dates],
-            "portfolio": levels,
-            "benchmark": bench,
-        },
+        "asOf": as_of.isoformat(), "inception": (first + dt.timedelta(days=1)).isoformat(),
+        "cashWeight": round(max(0.0, 100.0 - invested), 2), "otherWeight": round(other_w, 2), "beta": pf_beta,
+        "returns": {"portfolio": pf, "indexes": [{"key": k, "name": ix["name"], **period_returns(ix["series"], first, as_of)} for k, ix in indexes.items()]},
+        "holdings": holdings, "trades": log_rows,
+        "history": {"dates": [d.isoformat() for d in dates], "portfolio": [p_series.get(d) for d in dates], "indexes": hist_ix},
     }
 
 
@@ -521,6 +571,7 @@ def main():
 
     config = load_json(CONFIG_PATH, {})
     notes = load_json(NOTES_PATH, {})
+    cache = load_json(INFO_PATH, {})
     previous = load_json(args.out, None)
 
     if args.xml:
@@ -534,7 +585,10 @@ def main():
         doc = fetch_statement(token, query)
 
     describe(doc)
-    data = build(doc, config, previous, notes, os.environ.get("IBKR_ACCOUNT_ID", ""), token)
+    data = build(doc, config, previous, notes, os.environ.get("IBKR_ACCOUNT_ID", ""), token, cache)
+    with open(INFO_PATH, "w", encoding="utf-8") as f:
+        json.dump(cache, f, indent=1, sort_keys=True)
+        f.write("\n")
     with open(args.out, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=1)
         f.write("\n")

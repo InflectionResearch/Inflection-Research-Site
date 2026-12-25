@@ -1,9 +1,26 @@
 {
- "benchmark": {
-  "name": "S&P 500",
-  "yahoo": "^GSPC",
-  "stooq": "^spx"
- },
+ "indexes": [
+  {
+   "key": "sp500",
+   "name": "S&P 500",
+   "yahoo": "^GSPC"
+  },
+  {
+   "key": "nasdaq100",
+   "name": "Nasdaq 100",
+   "yahoo": "^NDX"
+  },
+  {
+   "key": "russell2000",
+   "name": "Russell 2000",
+   "yahoo": "^RUT"
+  },
+  {
+   "key": "tsx",
+   "name": "S&P/TSX Composite",
+   "yahoo": "^GSPTSE"
+  }
+ ],
  "excludeSymbols": [],
  "sectors": {
   "UBER": "Industrials",
@@ -35,6 +52,5 @@
   "SEZL": "Sezzle",
   "SOFI": "SoFi Technologies"
  },
- "inception": null,
  "maxTrades": 50
 }
