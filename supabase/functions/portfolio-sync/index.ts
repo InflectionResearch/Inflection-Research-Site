@@ -8,7 +8,7 @@ const ISSUER = "https://token.actions.githubusercontent.com";
 const AUDIENCE = "inflection-research-sync";
 const REPOSITORY_ID = "1431617424";
 const WORKFLOW = "InflectionResearch/Inflection-Research-Site/.github/workflows/sync-and-deploy.yml@";
-const REFS = ["refs/heads/main", "refs/heads/accounts"];
+const REFS = ["refs/heads/main"];
 const JWKS = createRemoteJWKSet(new URL(ISSUER + "/.well-known/jwks"));
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
