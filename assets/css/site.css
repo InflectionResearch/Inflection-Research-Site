@@ -212,3 +212,9 @@ a:hover { color: var(--fg); }
 .places strong { font-size: 20px; color: var(--fg); }
 .places a:hover strong { color: var(--accent-ink); }
 @media (max-width: 640px) { .places a { grid-template-columns: minmax(0, 1fr) auto; } .places span { grid-row: 2; } .places a::after { grid-column: 2; grid-row: 1; } }
+
+/* Home shows slightly different parts to members and to everyone else */
+.members, .member .guest { display: none !important; }
+.member .actions.members { display: flex !important; }
+.member h2.members { display: block !important; }
+.member .places a.members { display: grid !important; }

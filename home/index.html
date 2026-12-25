@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="locked">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -13,7 +13,6 @@
 <meta property="og:url" content="https://inflection-research.com/home/">
 <meta property="og:image" content="https://inflection-research.com/assets/img/og-image.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="robots" content="noindex">
 <meta name="theme-color" content="#1c2a45">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="icon" href="../favicon-32.png" sizes="32x32" type="image/png">
@@ -22,10 +21,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=IBM+Plex+Mono:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="../assets/css/site.css">
-<style>.locked body { visibility: hidden; }</style>
 <script src="../assets/js/access.js"></script>
-<script>IRAccess.require("home");</script>
-<noscript><meta http-equiv="refresh" content="0; url=../"></noscript>
+<script>if (IRAccess.signedIn()) document.documentElement.classList.add("member");</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -39,7 +36,7 @@
 <a href="../portfolio/">Portfolio</a>
 <a href="../about/">About</a>
 <a href="../contact/">Contact</a>
-<a class="nav-signin" href="../">Sign out</a>
+<a class="nav-signin" href="../">Subscribe</a>
     </nav>
   </div>
 </header>
@@ -49,11 +46,9 @@
     <div class="copy">
       <p class="eyebrow">Inflection Equity Research</p>
       <h1>Equity research for everyday investors.</h1>
-      <p class="lede">Independent, plain-language analysis of public companies, focused on the moments when a business starts to change. Plus our own portfolio, open for you to follow.</p>
-      <div class="actions">
-        <a class="btn btn-primary" href="../research/">Read the research</a>
-        <a class="btn btn-ghost" href="../portfolio/">See the portfolio</a>
-      </div>
+      <p class="lede">Independent, plain-language analysis of public companies, focused on the moments when a business starts to change. Plus our own portfolio, open to members.</p>
+      <div class="actions guest"><a class="btn btn-primary" href="../">Subscribe</a><a class="btn btn-ghost" href="../#signin">Sign in</a></div>
+      <div class="actions members"><a class="btn btn-primary" href="../research/">Read the research</a><a class="btn btn-ghost" href="../portfolio/">See the portfolio</a></div>
     </div>
     <svg class="bars" viewBox="0 0 440 300" aria-hidden="true" focusable="false">
   <rect x="10" y="232" width="38" height="68" fill="rgba(255,255,255,0.16)"/>
@@ -94,12 +89,21 @@
 
 <section class="section">
   <div class="wrap">
-    <div class="section-head"><div><h2>Where to go next</h2></div></div>
+    <div class="section-head"><div><h2 class="guest">What members can open</h2><h2 class="members">Where to go next</h2></div></div>
     <div class="places">
       <a href="../research/"><strong>Research</strong><span>Every report we've published</span></a>
       <a href="../portfolio/"><strong>Portfolio</strong><span>Holdings, returns and trades</span></a>
-      <a href="../about/"><strong>About</strong><span>How we approach research</span></a>
-      <a href="../contact/"><strong>Contact</strong><span>Questions, ideas and requests</span></a>
+      <a class="members" href="../about/"><strong>About</strong><span>How we approach research</span></a>
+      <a class="members" href="../contact/"><strong>Contact</strong><span>Questions, ideas and requests</span></a>
+    </div>
+  </div>
+</section>
+
+<section class="section guest">
+  <div class="wrap">
+    <div class="band">
+      <div><h2>Read everything we publish</h2><p>Subscribers get the full research library and the live portfolio, updated automatically from the brokerage account.</p></div>
+      <div class="actions"><a class="btn btn-primary" href="../">Subscribe</a></div>
     </div>
   </div>
 </section>
