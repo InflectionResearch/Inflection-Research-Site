@@ -33,7 +33,8 @@ The public file never includes the account number, share counts, cash balances o
 
 `data/portfolio.json` (version 2) holds `asOf`, `inception`, `cashWeight`, `beta`,
 `returns` (`ytd`, `since` and one entry per completed calendar year, for the portfolio and each index),
-`holdings[]`, `trades[]` and `history` (daily levels for the two charts).
+`holdings[]`, `trades[]` and `history` (daily levels for the two charts, over the portfolio's own dates).
+`avgPriceUsd` estimates the US-listed price behind each CDR purchase; `peg` is forward P/E over next fiscal year's expected earnings growth.
 Weights are shifted slightly on purpose, and average prices leave out commission, so account size can't be worked out.
 
 Nothing on this site is investment advice.

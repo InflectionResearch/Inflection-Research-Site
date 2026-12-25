@@ -289,7 +289,7 @@ def positions(st, config):
 
 
 def trades(st):
-    """(one row per day, holding and side; {holding: commission per share still inside its average cost})."""
+    """(one row per day, holding and side; {holding: purchases still held, as [quantity, commission per share, date, price]})."""
     rows, found = [], {}
     for tag in ("Trade", "Order", "SymbolSummary"):
         for el in st.iter(tag):
@@ -314,7 +314,7 @@ def trades(st):
     for t in rows:
         book = lots.setdefault(t["key"], [])
         if t["side"] == "BUY":
-            book.append([t["qty"], t["comm"] / t["qty"]])
+            book.append([t["qty"], t["comm"] / t["qty"], t["date"], t["price"]])
             continue
         left, paid = t["qty"], 0.0
         while left > 1e-9 and book:
@@ -337,7 +337,7 @@ def trades(st):
     for g in out:
         g["price"] = g["notional"] / g["qty"]
     out.sort(key=lambda t: (t["date"], 0 if t["side"] == "SELL" else 1))
-    return out, {k: (sum(q * c for q, c in b), sum(q for q, _ in b)) for k, b in lots.items() if b}
+    return out, {k: b for k, b in lots.items() if b}
 
 
 def align(series, dates):
@@ -393,15 +393,18 @@ def index_history(config, previous, first):
 
 
 def period_returns(series, first, as_of):
-    """Year to date, since inception and each finished calendar year, in percent."""
+    """Year to date, since inception and each finished calendar year, in percent.
+
+    Nothing starts before the portfolio did, so the indexes always cover the same dates as the portfolio.
+    """
     def change(a, b):
         x, y = align(series, [a, b])
         return round((y / x - 1) * 100, 2) if x and y else None
 
     year = as_of.year
-    out = {"ytd": change(max(dt.date(year - 1, 12, 31), min(series)), as_of), "since": change(max(first, min(series)), as_of), "years": {}}
+    out = {"ytd": change(max(dt.date(year - 1, 12, 31), first), as_of), "since": change(first, as_of), "years": {}}
     for y in range(first.year, year):
-        out["years"][str(y)] = change(max(dt.date(y - 1, 12, 31), min(series)), dt.date(y, 12, 31))
+        out["years"][str(y)] = change(max(dt.date(y - 1, 12, 31), first), dt.date(y, 12, 31))
     return out
 
 
@@ -440,7 +443,18 @@ def enrich(held, config, cache, as_of):
                 log(f"  {key}: price check failed, leaving 52-week figures blank")
         except Exception as e:  # noqa: BLE001
             log(f"  {key}: 52-week range failed ({type(e).__name__})")
-        x["underlying"] = under
+        x["underlying"], x["yahoo"] = under, known.get("yahoo")
+        if under:
+            try:
+                g = market.growth(under)
+                if g is not None:
+                    known["growth"], known["growthAsOf"] = round(g, 2), as_of.isoformat()
+                    cache[key] = known
+            except Exception as e:  # noqa: BLE001
+                log(f"  {key}: growth forecast failed ({type(e).__name__})")
+            seen = parse_date(known.get("growthAsOf"))
+            if seen and (as_of - seen).days <= 14:  # a missed day or two keeps the last forecast
+                x["growthPct"] = known["growth"]
         info[(sym, cur)] = x
     try:
         q = market.quotes(sorted({x["underlying"] for x in info.values() if x.get("underlying")}))
@@ -448,11 +462,42 @@ def enrich(held, config, cache, as_of):
             r = q.get(x.get("underlying")) or {}
             if r.get("forwardPE") and r["forwardPE"] > 0:
                 x["forwardPE"] = round(r["forwardPE"], 1)
+                if (x.get("growthPct") or 0) > 0:
+                    x["peg"] = round(r["forwardPE"] / x["growthPct"], 2)
             if r.get("marketCap"):
                 x["marketCap"], x["marketCapCurrency"] = r["marketCap"], r.get("currency")
     except Exception as e:  # noqa: BLE001
         log(f"  P/E and market cap unavailable ({type(e).__name__})")
     return info
+
+
+def usd_average(k, p, avg, x, lots, old):
+    """Approximate US-listed price behind a CDR's average purchase price. None for anything that isn't a CDR."""
+    if not avg or not market.is_cdr(p["desc"]) or not x.get("underlying"):
+        return None
+    prev = old["avgPriceUsd"] / old["avgPrice"] if old and old.get("avgPriceUsd") and old.get("avgPrice") else None
+    qty = abs(p["qty"])
+    covered = min(1.0, sum(b[0] for b in lots) / qty) if qty else 0.0
+    ratio = None
+    if covered > 0.001:
+        try:
+            ratio = market.us_ratio(x.get("yahoo") or k[0], x["underlying"], [(b[0], b[2], b[3]) for b in lots])
+        except Exception as e:  # noqa: BLE001
+            log(f"  {k[0]}: US price history failed ({type(e).__name__})")
+    if ratio is None:
+        ratio = prev
+    elif covered < 0.999 and prev:  # some purchases are older than IBKR's one-year window
+        ratio = covered * ratio + (1 - covered) * prev
+    return round(avg * ratio, 2) if ratio else None
+
+
+def round_weights(values):
+    """One decimal each, adjusted so the total still matches."""
+    tenths = [int(v * 10) for v in values]
+    spare = round(sum(values) * 10) - sum(tenths)
+    for i in sorted(range(len(values)), key=lambda i: tenths[i] - values[i] * 10)[:max(0, spare)]:
+        tenths[i] += 1
+    return [t / 10 for t in tenths]
 
 
 def build(doc, config, previous, notes, expected_account, mask_key, cache=None):
@@ -464,24 +509,21 @@ def build(doc, config, previous, notes, expected_account, mask_key, cache=None):
     as_of, first = p_dates[-1], p_dates[0]
     p_series = dict(zip(p_dates, p_levels))
 
-    # comparison indexes, from the last close before the first calendar year
-    year_start = dt.date(first.year - 1, 12, 31)
-    indexes = index_history(config, previous, year_start - dt.timedelta(days=10))
-    trading = sorted({d for ix in indexes.values() for d in ix["series"]})
-    base = max((d for d in trading if d <= year_start), default=first)
-    dates = sorted({d for d in trading if base <= d < first} | set(p_dates))
+    # comparison indexes over exactly the portfolio's dates
+    indexes = index_history(config, previous, first - dt.timedelta(days=10))
+    dates = p_dates
     hist_ix = {k: [round(v, 2) if v else None for v in align(ix["series"], dates)] for k, ix in indexes.items()}
 
     held = positions(st, config)
     if not held and any(abs(r or 0) > 0.001 for _, _, r in rets[-5:]):
         fail("The account is moving with the market but the report has no holdings, so nothing was published. "
              "Edit the Flex Query and add the Open Positions section with Summary and all fields ticked.")
-    all_trades, open_comm = trades(st)
+    all_trades, open_lots = trades(st)
     info = enrich(held, config, cache, as_of)
     nav_end = navs.get(as_of) or sum(p["value_base"] for p in held.values()) or 1.0
 
     prev_as_of = parse_date((previous or {}).get("asOf"))
-    prev_avg = {(h["ticker"], h.get("currency", "")): h.get("avgPrice") for h in (previous or {}).get("holdings", [])}
+    prev_h = {(h["ticker"], h.get("currency", "")): h for h in (previous or {}).get("holdings", [])}
     first_buy = {}
     for t in all_trades:
         if t["side"] == "BUY":
@@ -498,17 +540,18 @@ def build(doc, config, previous, notes, expected_account, mask_key, cache=None):
             continue
         avg = None
         if p["cost"]:
-            comm, _ = open_comm.get(k, (0.0, 0.0))
+            comm = sum(b[0] * b[1] for b in open_lots.get(k, []))
             avg = round(p["cost"] - comm / abs(p["qty"]), 2)
-            old = prev_avg.get(k)
+            old = (prev_h.get(k) or {}).get("avgPrice")
             traded = any(t["key"] == k and prev_as_of and t["date"] > prev_as_of for t in all_trades)
             if old and not traded and abs(avg / old - 1) < 0.02:
                 avg = old  # unchanged position: stays put even after its trades leave IBKR's one-year window
         price, x = round(p["mark"], 2) if p["mark"] is not None else None, info.get(k, {})
         h = {"ticker": k[0], "name": names.get(k[0]) or nice_name(p["desc"], k[0]), "sector": x.get("sector", "Other"), "currency": k[1],
-             "price": price, "weight": round(w, 2), "avgPrice": avg,
+             "price": price, "weight": w, "avgPrice": avg,
+             "avgPriceUsd": usd_average(k, p, avg, x, open_lots.get(k, []), prev_h.get(k)),
              "returnPct": round((price / avg - 1) * 100, 2) if price and avg else None}
-        for f in ("beta", "fromHighPct", "forwardPE", "marketCap", "marketCapCurrency"):
+        for f in ("beta", "fromHighPct", "forwardPE", "growthPct", "peg", "marketCap", "marketCapCurrency"):
             h[f] = x.get(f)
         fb = first_buy.get(k)
         if fb and (as_of - fb).days <= 30:
@@ -516,6 +559,9 @@ def build(doc, config, previous, notes, expected_account, mask_key, cache=None):
         holdings.append(h)
     holdings.sort(key=lambda h: -h["weight"])
     invested = sum(true_w.values())
+    *rounded, cash_w, other_w = round_weights([h["weight"] for h in holdings] + [max(0.0, 100.0 - invested), other_w])
+    for h, w in zip(holdings, rounded):
+        h["weight"] = w
     with_beta = [(h["weight"], h["beta"]) for h in holdings if h["beta"] is not None]
     pf_beta = round(sum(w * b for w, b in with_beta) / 100, 2) if sum(w for w, _ in with_beta) > 0.9 * invested else None
 
@@ -538,7 +584,7 @@ def build(doc, config, previous, notes, expected_account, mask_key, cache=None):
             wb, wa = (small, large) if t["side"] == "BUY" else (large, small)
         action = ("Buy" if before <= 1e-9 else "Add") if t["side"] == "BUY" else ("Sell" if after <= 1e-9 else "Trim")
         row = {"date": t["date"].isoformat(), "action": action, "ticker": k[0], "price": round(t["price"], 2), "currency": k[1],
-               "weightBefore": round(wb, 2) if wb is not None else None, "weightAfter": round(wa, 2) if wa is not None else None}
+               "weightBefore": round(wb, 1) if wb is not None else None, "weightAfter": round(wa, 1) if wa is not None else None}
         if t["side"] == "SELL" and t["pnl"]:
             cost = t["notional"] - t["comm"] - t["pnl"] - t["buy_comm"]
             if cost > 0:
@@ -556,7 +602,7 @@ def build(doc, config, previous, notes, expected_account, mask_key, cache=None):
         "version": 2, "sample": False,
         "syncedAt": dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat(),
         "asOf": as_of.isoformat(), "inception": (first + dt.timedelta(days=1)).isoformat(),
-        "cashWeight": round(max(0.0, 100.0 - invested), 2), "otherWeight": round(other_w, 2), "beta": pf_beta,
+        "cashWeight": cash_w, "otherWeight": other_w, "beta": pf_beta,
         "returns": {"portfolio": pf, "indexes": [{"key": k, "name": ix["name"], **period_returns(ix["series"], first, as_of)} for k, ix in indexes.items()]},
         "holdings": holdings, "trades": log_rows,
         "history": {"dates": [d.isoformat() for d in dates], "portfolio": [p_series.get(d) for d in dates], "indexes": hist_ix},
@@ -573,6 +619,15 @@ def main():
     notes = load_json(NOTES_PATH, {})
     cache = load_json(INFO_PATH, {})
     previous = load_json(args.out, None)
+
+    if os.environ.get("SYNC_BACKUP") == "true" and previous:
+        today = dt.datetime.now(dt.timezone.utc).date()
+        due = today - dt.timedelta(days=1)
+        while due.weekday() > 4:
+            due -= dt.timedelta(days=1)
+        if (parse_date(previous.get("asOf")) or dt.date.min) >= due and str(previous.get("syncedAt", ""))[:10] == today.isoformat():
+            log("This morning's sync already ran; nothing to do.")
+            return
 
     if args.xml:
         doc = ET.parse(args.xml).getroot()

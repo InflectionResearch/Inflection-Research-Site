@@ -147,6 +147,35 @@ def quotes(symbols):
     return {r["symbol"]: r for r in q["quoteResponse"]["result"]}
 
 
+def growth(symbol):
+    """Expected earnings growth for the next fiscal year, in percent (the furthest forecast Yahoo publishes)."""
+    r = _json(f"/v10/finance/quoteSummary/{urllib.parse.quote(symbol)}?modules=earningsTrend&crumb={urllib.parse.quote(crumb())}")
+    for t in r["quoteSummary"]["result"][0]["earningsTrend"]["trend"]:
+        if t.get("period") == "+1y":
+            g = (t.get("growth") or {}).get("raw")
+            return g * 100 if g is not None else None
+    return None
+
+
+def us_ratio(cdr, underlying, buys):
+    """US share price per $1 of CDR price for a list of (quantity, date, price) purchases.
+
+    Each purchase is matched to the US stock's close that day, shifted by how far the
+    purchase price was from the CDR's own close.
+    """
+    start = min(d for _, d, _ in buys) - dt.timedelta(days=10)
+    us, ca = chart(underlying, start=start)[0], chart(cdr, start=start)[0]
+    cost = usd = 0.0
+    for qty, day, price in buys:
+        close = next((us[d] for d in sorted(us, reverse=True) if d <= day), None)
+        if close is None:
+            return None
+        move = price / ca[day] if ca.get(day) else 1.0
+        cost += qty * price
+        usd += qty * close * (move if 0.85 < move < 1.15 else 1.0)
+    return usd / cost if cost else None
+
+
 def weekly_returns(symbol, end):
     closes, _, _ = chart(symbol, start=end - dt.timedelta(days=735))
     weeks = {}

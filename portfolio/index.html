@@ -44,7 +44,7 @@
     <div>
       <p class="eyebrow">Portfolio</p>
       <h1>The portfolio, in public</h1>
-      <p class="lede">Our own account, published openly: holdings, weights, returns and every trade with the reasoning behind it.</p>
+      <p class="lede">Our own account, published openly: holdings, weights, returns and every trade.</p>
       <p class="sync" id="asOf">Loading the latest data</p>
     </div>
     <div class="pf-stats" id="heroStats" aria-live="polite"></div>
@@ -88,10 +88,12 @@
             <th scope="col" class="left">Sector</th>
             <th scope="col"><button type="button" data-k="weight" data-dir="desc">Weight</button></th>
             <th scope="col"><button type="button" data-k="avg" data-dir="">Avg price</button></th>
+            <th scope="col"><button type="button" data-k="usd" data-dir="">Avg price US$ (est.)</button></th>
             <th scope="col"><button type="button" data-k="px" data-dir="">Last price</button></th>
             <th scope="col"><button type="button" data-k="ret" data-dir="">Return</button></th>
             <th scope="col"><button type="button" data-k="beta" data-dir="">Beta</button></th>
             <th scope="col"><button type="button" data-k="pe" data-dir="">Fwd P/E</button></th>
+            <th scope="col"><button type="button" data-k="peg" data-dir="">PEG</button></th>
             <th scope="col"><button type="button" data-k="cap" data-dir="">Market cap</button></th>
             <th scope="col"><button type="button" data-k="high" data-dir="">From 52-wk high</button></th>
           </tr></thead>
@@ -99,7 +101,7 @@
           <tfoot></tfoot>
         </table>
       </div>
-      <p class="fine">Weights are approximate. Average prices and returns exclude commission. Beta uses two years of weekly returns against the S&amp;P 500. For CDRs, beta, P/E and market cap are for the underlying US company.</p>
+      <p class="fine">Weights are approximate. Average prices and returns exclude commission. Beta uses two years of weekly returns against the S&amp;P 500. For CDRs, beta, P/E, PEG and market cap are for the underlying US company, and the US$ average is an estimate of the US-listed share price when the CDRs were bought. PEG is forward P/E divided by the earnings growth analysts expect for the next fiscal year, the longest forecast available from our data source.</p>
     </section>
 
     <div class="pf-split">

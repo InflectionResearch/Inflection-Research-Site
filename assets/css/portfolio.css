@@ -128,3 +128,6 @@ th.left, td.left { text-align: left; }
   .returns th:first-child, .returns td:first-child, #holdings th:first-child, #holdings td:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); }
   .returns .me td:first-child { background: var(--chip); }
 }
+#holdings thead th { white-space: normal; vertical-align: bottom; line-height: 1.3; }
+#holdings thead button { white-space: normal; text-align: right; }
+#holdings tbody .num { font-size: 14px; }

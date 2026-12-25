@@ -11,12 +11,13 @@
 
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function isNum(v) { return typeof v === "number" && isFinite(v); }
-  function sign(v) { return v > 0 ? "+" : v < 0 ? "−" : ""; }
-  function pct(v) { return isNum(v) ? sign(v) + Math.abs(v).toFixed(2) + "%" : "–"; }
-  function share(v) { return isNum(v) ? v.toFixed(2) + "%" : "–"; }
-  function pts(v) { return isNum(v) ? sign(v) + Math.abs(v).toFixed(2) + " pts" : "–"; }
+  function sign(v) { v = r1(v); return v > 0 ? "+" : v < 0 ? "−" : ""; }
+  function r1(v) { return Math.round(v * 10) / 10; }
+  function pct(v) { return isNum(v) ? sign(v) + Math.abs(v).toFixed(1) + "%" : "–"; }
+  function share(v) { return isNum(v) ? v.toFixed(1) + "%" : "–"; }
+  function pts(v) { return isNum(v) ? sign(v) + Math.abs(v).toFixed(1) + " pts" : "–"; }
   function fixed(v, d) { return isNum(v) ? v.toFixed(d) : "–"; }
-  function cls(v) { return !isNum(v) ? "" : v > 0 ? "up" : v < 0 ? "down" : ""; }
+  function cls(v) { v = isNum(v) ? r1(v) : v; return !isNum(v) ? "" : v > 0 ? "up" : v < 0 ? "down" : ""; }
   function money(v, cur) { return isNum(v) ? (CUR[cur] || (cur ? cur + " " : "$")) + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "–"; }
   function cap(v, cur) {
     if (!isNum(v)) return "–";
@@ -25,7 +26,7 @@
   }
   function parseD(s) { var p = s.split("-").map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2])); }
   function fmtD(dt, noYear) { return MONTHS[dt.getUTCMonth()] + " " + dt.getUTCDate() + (noYear ? "" : ", " + dt.getUTCFullYear()); }
-  function minus(a, b) { return isNum(a) && isNum(b) ? a - b : null; }
+  function minus(a, b) { return isNum(a) && isNum(b) ? r1(a) - r1(b) : null; }  // so the columns add up as shown
   function el(name, attrs, parent) { var e = document.createElementNS(NS, name); for (var k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
   function niceStep(span, target) { var raw = span / target, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p; return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p; }
   function key(s) { return '<svg viewBox="0 0 26 8" aria-hidden="true"><line x1="0" x2="26" y1="4" y2="4" stroke="' + s.color + '" stroke-width="' + (s.me ? 3.5 : 2) + '" stroke-dasharray="' + s.dash + '"/></svg>'; }
@@ -34,7 +35,7 @@
     var r = D.returns.portfolio, spx = D.returns.indexes.filter(function (x) { return x.key === "sp500"; })[0], inc = parseD(D.inception);
     function stat(k, v, extra) { return '<div class="stat' + (extra ? " span2" : "") + '"><div class="k">' + k + '</div><div class="v' + (extra ? " lead" : "") + '">' + v + "</div></div>"; }
     $("#heroStats").innerHTML = stat("Since inception · " + MONTHS[inc.getUTCMonth()] + " " + inc.getUTCFullYear(), pct(r.since), true) +
-      stat("YTD", pct(r.ytd)) + (spx ? stat("vs S&amp;P 500, same period", pts(minus(r.since, spx.since))) : "") +
+      stat("YTD", pct(r.ytd)) + (spx ? stat("vs S&amp;P 500", pts(minus(r.since, spx.since))) : "") +
       stat("Beta", fixed(D.beta, 2)) + stat("Positions", D.holdings.length);
     $("#asOf").textContent = "Prices as of " + fmtD(parseD(D.asOf)) + " close";
   }
@@ -55,7 +56,7 @@
       }).join("") + "</tr>";
     }
     $("#returns tbody").innerHTML = row("Inflection portfolio", pf, true) + R.indexes.map(function (x) { return row(x.name, x, false); }).join("");
-    var part = inc.getUTCMonth() || inc.getUTCDate() > 5 ? "The portfolio started on " + fmtD(inc) + ", so its " + inc.getUTCFullYear() + " figures begin that day, while the index figures cover the calendar year from January 1. " : "";
+    var part = inc.getUTCMonth() || inc.getUTCDate() > 5 ? "The portfolio started on " + fmtD(inc) + ", so all " + inc.getUTCFullYear() + " figures, for the portfolio and the indexes, begin that day. " : "";
     $("#retFine").textContent = part + "Portfolio returns are time-weighted, in Canadian dollars. Index returns are price only, without dividends, in each index's own currency.";
   }
 
@@ -83,7 +84,7 @@
     for (var v = lo; v <= hi + 1e-9; v += step) {
       var z = Math.abs(v) < 1e-9;
       el("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), "class": z ? "zero" : "grid" }, svg);
-      el("text", { x: W - R + 8, y: y(v) + 4 }, svg).textContent = z ? "0.00%" : pct(v);
+      el("text", { x: W - R + 8, y: y(v) + 4 }, svg).textContent = pct(v);
     }
     var ticks = Math.max(2, Math.min(6, n, Math.floor((W - L - R) / 110)));
     for (var k = 0; k < ticks; k++) {
@@ -104,7 +105,7 @@
       if (j == null) return;
       cross.setAttribute("x1", x(j)); cross.setAttribute("x2", x(j));
       tip.innerHTML = '<div class="d">' + fmtD(dates[j]) + "</div>" + all.map(function (s) {
-        return '<div class="r"><span>' + key(s) + esc(s.name) + '</span><span class="num">' + (s.v[j] === 0 ? "0.00%" : pct(s.v[j])) + "</span></div>";
+        return '<div class="r"><span>' + key(s) + esc(s.name) + '</span><span class="num">' + pct(s.v[j]) + "</span></div>";
       }).join("");
       var w = tip.offsetWidth, left = x(j) + 14 + w > W ? x(j) - 14 - w : x(j) + 14;
       tip.style.left = Math.max(0, left) + "px"; tip.style.top = "8px";
@@ -117,9 +118,10 @@
   }
   function renderCharts() {
     var year = parseD(D.asOf).getUTCFullYear(), inc = parseD(D.inception), base = new Date(inc.getTime() - 864e5).toISOString().slice(0, 10);
-    $("#ytdNote").textContent = "January 1 to " + fmtD(parseD(D.asOf)) + (inc.getUTCFullYear() === year ? ". The portfolio line starts on " + fmtD(inc) + "." : "");
+    var first = inc.getUTCFullYear() === year;
+    $("#ytdNote").textContent = (first ? fmtD(inc) : "January 1") + " to " + fmtD(parseD(D.asOf)) + (first ? ", from the day the portfolio started" : "");
     $("#sinceNote").textContent = "Everything measured from " + fmtD(inc) + " to " + fmtD(parseD(D.asOf));
-    renderChart("ytd", (year - 1) + "-12-31"); renderChart("since", base);
+    renderChart("ytd", first ? base : (year - 1) + "-12-31"); renderChart("since", base);
   }
 
   function renderHoldings() {
@@ -132,10 +134,10 @@
     $("#holdings tbody").innerHTML = rows.map(function (r) {
       return '<tr><td><span class="tk">' + esc(r.t) + "</span>" + (r.isNew ? '<span class="new">New</span>' : "") + '<span class="nm">' + esc(r.name) + '</span></td><td class="left">' + esc(r.sector) + "</td>" +
         '<td><span class="wbar"><i style="width:' + (r.weight / max * 40).toFixed(1) + 'px"></i><span class="num">' + share(r.weight) + "</span></span></td>" +
-        '<td class="num">' + money(r.avg, r.cur) + '</td><td class="num">' + money(r.px, r.cur) + '</td><td class="num ' + cls(r.ret) + '">' + (r.ret === 0 ? "0.00%" : pct(r.ret)) + "</td>" +
-        '<td class="num">' + fixed(r.beta, 2) + '</td><td class="num">' + (isNum(r.pe) ? r.pe.toFixed(1) + "x" : "–") + '</td><td class="num">' + cap(r.cap, r.capCur) + '</td><td class="num">' + (r.high === 0 ? "0.00%" : pct(r.high)) + "</td></tr>";
+        '<td class="num">' + money(r.avg, r.cur) + '</td><td class="num">' + money(r.usd, "USD") + '</td><td class="num">' + money(r.px, r.cur) + '</td><td class="num ' + cls(r.ret) + '">' + pct(r.ret) + "</td>" +
+        '<td class="num">' + fixed(r.beta, 2) + '</td><td class="num">' + (isNum(r.pe) ? r.pe.toFixed(1) + "x" : "–") + '</td><td class="num">' + fixed(r.peg, 2) + '</td><td class="num">' + cap(r.cap, r.capCur) + '</td><td class="num">' + pct(r.high) + "</td></tr>";
     }).join("");
-    function foot(name, w) { return "<tr><td>" + name + '</td><td></td><td class="num">' + share(w) + '</td><td colspan="7"></td></tr>'; }
+    function foot(name, w) { return "<tr><td>" + name + '</td><td></td><td class="num">' + share(w) + '</td><td colspan="9"></td></tr>'; }
     $("#holdings tfoot").innerHTML = foot("Cash", D.cashWeight) + (D.otherWeight > 0 ? foot("Other holdings", D.otherWeight) : "");
     document.querySelectorAll("#holdings th button").forEach(function (b) { b.dataset.dir = b.dataset.k === sortKey ? sortDir : ""; });
   }
@@ -169,7 +171,7 @@
     D = data;
     ROWS = D.holdings.map(function (h) {
       return { t: h.ticker, name: h.name, sector: h.sector || "Other", cur: h.currency, weight: h.weight, avg: h.avgPrice, px: h.price, ret: h.returnPct,
-        beta: h.beta, pe: h.forwardPE, cap: h.marketCap, capCur: h.marketCapCurrency, high: h.fromHighPct, isNew: h.isNew };
+        usd: h.avgPriceUsd, beta: h.beta, pe: h.forwardPE, peg: h.peg, cap: h.marketCap, capCur: h.marketCapCurrency, high: h.fromHighPct, isNew: h.isNew };
     });
     $("#sampleNotice").hidden = !D.sample;
     renderHero(); renderReturns(); renderHoldings(); renderAlloc(); renderTrades(); renderCharts();
